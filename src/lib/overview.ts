@@ -1,3 +1,4 @@
+import { belongsToUsername, healthBelongsToUsername } from "./account-scope";
 import { appDir, appUrl, dbName, isConfigured } from "./defaults";
 import { probeAll } from "./health";
 import { computeMetrics, latestHealth } from "./metrics";
@@ -7,9 +8,13 @@ import { TARGETS, type EnvironmentSnapshot, type Overview } from "./types";
 export async function buildOverview(probe = false, username = ""): Promise<Overview> {
   const stored = await getSettings();
   const settings = { ...stored, username: username.trim() };
-  const deployments = await listDeployments();
+  const deployments = (await listDeployments()).filter((item) =>
+    belongsToUsername(item, settings.username),
+  );
   const health = settings.username
-    ? await probeAll(probe, settings.username).catch(() => [])
+    ? (await probeAll(probe, settings.username).catch(() => [])).filter((sample) =>
+        healthBelongsToUsername(sample, settings.username),
+      )
     : [];
   const metrics = computeMetrics(deployments, health);
 

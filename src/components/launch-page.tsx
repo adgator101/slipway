@@ -5,17 +5,20 @@ import { useMemo, useState } from "react";
 import { useConsole } from "@/components/console-context";
 import { Pipeline } from "@/components/pipeline";
 import { api } from "@/lib/client";
-import { readLocalAccount } from "@/lib/local-account";
+import { readLocalAccount, writeLocalAccount } from "@/lib/local-account";
 import { STAGE_DEFS, type Deployment, type Target } from "@/lib/types";
 
 export function LaunchPage() {
   const router = useRouter();
   const params = useSearchParams();
-  const { overview } = useConsole();
+  const { overview, refresh } = useConsole();
   const initialTarget = params.get("target") === "coursework" ? "coursework" : "workshop";
+  const saved = readLocalAccount();
 
   const [target, setTarget] = useState<Target>(initialTarget);
   const [branch, setBranch] = useState("main");
+  const [username, setUsername] = useState(saved.username);
+  const [repoUrl, setRepoUrl] = useState(saved.repoUrl);
   const [seed, setSeed] = useState(false);
   const [updateEnv, setUpdateEnv] = useState(false);
   const [simulate, setSimulate] = useState(false);
@@ -33,12 +36,18 @@ export function LaunchPage() {
       })),
     [seed],
   );
+  const ready = Boolean(username.trim() && repoUrl.trim() && (simulate || sshPassword));
+
+  function rememberAccount(nextUsername: string, nextRepoUrl: string) {
+    writeLocalAccount({ username: nextUsername, repoUrl: nextRepoUrl });
+  }
 
   async function launch() {
     setBusy(true);
     setError(null);
     try {
-      const account = readLocalAccount();
+      rememberAccount(username, repoUrl);
+      await refresh(true);
       const result = await api<{ deployment: Deployment }>("/api/deployments", {
         method: "POST",
         body: JSON.stringify({
@@ -49,8 +58,8 @@ export function LaunchPage() {
           simulate,
           sshPassword,
           dbPassword: dbPassword || sshPassword,
-          username: account.username,
-          repoUrl: account.repoUrl,
+          username: username.trim(),
+          repoUrl: repoUrl.trim(),
         }),
       });
       router.push(`/deployments/${result.deployment.id}`);
@@ -90,6 +99,31 @@ export function LaunchPage() {
           </div>
 
           <label className="mt-4 block text-sm font-medium">
+            Server username
+            <input
+              value={username}
+              onChange={(event) => {
+                setUsername(event.target.value);
+                rememberAccount(event.target.value, repoUrl);
+              }}
+              onBlur={() => void refresh(true)}
+              className="field font-mono"
+              autoComplete="off"
+            />
+          </label>
+          <label className="mt-3 block text-sm font-medium">
+            GitHub repository URL
+            <input
+              value={repoUrl}
+              onChange={(event) => {
+                setRepoUrl(event.target.value);
+                rememberAccount(username, event.target.value);
+              }}
+              className="field font-mono"
+              autoComplete="off"
+            />
+          </label>
+          <label className="mt-3 block text-sm font-medium">
             Branch
             <input
               value={branch}
@@ -134,7 +168,9 @@ export function LaunchPage() {
                   autoComplete="off"
                 />
               </label>
-              <p className="mt-2 text-sm text-mute">Passwords are used for this deploy only. They are not saved.</p>
+              <p className="mt-2 text-sm text-mute">
+                Username, repository, and passwords are used for this visit only. They are not saved for the next person.
+              </p>
             </>
           ) : null}
 
@@ -142,14 +178,14 @@ export function LaunchPage() {
 
           <button
             type="button"
-            disabled={busy || !overview?.configured}
+            disabled={busy || !ready}
             onClick={() => void launch()}
             className="btn btn-primary mt-5 w-full"
           >
             {busy ? "Starting deploy…" : simulate ? "Run practice deploy" : `Deploy ${target}`}
           </button>
-          {!overview?.configured ? (
-            <p className="mt-2 text-sm text-warn">Save settings before a real deploy.</p>
+          {!ready ? (
+            <p className="mt-2 text-sm text-warn">Enter your username, GitHub repository, and server password.</p>
           ) : null}
         </section>
 
@@ -159,12 +195,43 @@ export function LaunchPage() {
             <Pipeline stages={previewStages} />
           </div>
           <dl className="mt-5 grid gap-3 text-sm md:grid-cols-2">
-            <Plan label="Server" value={overview?.configured ? `${overview.settings.username}@${overview.settings.serverHost}` : "Not configured"} />
+            <Plan
+              label="Server"
+              value={
+                username.trim() && overview
+                  ? `${username.trim()}@${overview.settings.serverHost}`
+                  : "Not configured"
+              }
+            />
             <Plan label="Folder" value={env?.appDir ?? `apps/${target}`} />
-            <Plan label="Database" value={env?.dbName ?? "—"} />
-            <Plan label="Public URL" value={env?.url ?? "—"} />
-            <Plan label="Currently live" value={env?.lastSuccess ? `${env.lastSuccess.branch} @ ${env.lastSuccess.commit ?? "unknown"}` : "No successful deploy yet"} />
-            <Plan label="Site status" value={env?.health ? `${env.health.ok ? "Online" : "Offline"} · ${env.health.statusCode ?? "—"}` : "Unknown"} />
+            <Plan
+              label="Database"
+              value={username.trim() ? `${username.trim()}_${target}` : "—"}
+            />
+            <Plan
+              label="Public URL"
+              value={
+                username.trim() && overview
+                  ? `${overview.settings.baseDomain}/~${username.trim()}/${target}`
+                  : "—"
+              }
+            />
+            <Plan
+              label="Currently live"
+              value={
+                env?.lastSuccess
+                  ? `${env.lastSuccess.branch} @ ${env.lastSuccess.commit ?? "unknown"}`
+                  : "No successful deploy yet"
+              }
+            />
+            <Plan
+              label="Site status"
+              value={
+                env?.health
+                  ? `${env.health.ok ? "Online" : "Offline"} · ${env.health.statusCode ?? "—"}`
+                  : "Unknown"
+              }
+            />
           </dl>
         </section>
       </div>

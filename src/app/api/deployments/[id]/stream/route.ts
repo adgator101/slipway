@@ -1,16 +1,18 @@
+import { belongsToUsername } from "@/lib/account-scope";
 import { readDeployment, subscribe } from "@/lib/engine";
 import { storeErrorResponse } from "@/lib/http";
 import { publicDeployment } from "@/lib/store";
 
 export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
+  const username = new URL(request.url).searchParams.get("username") ?? "";
   let existing;
   try {
     existing = await readDeployment(id);
   } catch (error) {
     return storeErrorResponse(error, "Could not load deployment.");
   }
-  if (!existing) {
+  if (!existing || !belongsToUsername(existing, username)) {
     return Response.json({ error: "Deployment not found." }, { status: 404 });
   }
 

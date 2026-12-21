@@ -48,7 +48,7 @@ export function SettingsPage() {
     try {
       await api("/api/settings", { method: "PUT", body: JSON.stringify({ ...form, onboarded: true }) });
       writeLocalAccount({ username: form.username, repoUrl: form.repoUrl });
-      setMessage("Settings saved. Passwords are never stored.");
+      setMessage("Host details saved. Username and repository stay on this visit only.");
       await refresh(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save.");

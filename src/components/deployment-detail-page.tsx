@@ -6,6 +6,7 @@ import { Pipeline } from "@/components/pipeline";
 import { StatusPill } from "@/components/status-pill";
 import { api } from "@/lib/client";
 import { formatDuration, formatStamp, shortId } from "@/lib/format";
+import { readLocalAccount } from "@/lib/local-account";
 import type { Deployment } from "@/lib/types";
 
 export function DeploymentDetailPage({ id }: { id: string }) {
@@ -18,13 +19,15 @@ export function DeploymentDetailPage({ id }: { id: string }) {
 
     async function boot() {
       try {
-        const data = await api<{ deployment: Deployment }>(`/api/deployments/${id}`);
+        const username = readLocalAccount().username;
+        const query = username ? `?username=${encodeURIComponent(username)}` : "";
+        const data = await api<{ deployment: Deployment }>(`/api/deployments/${id}${query}`);
         if (cancelled) {
           return;
         }
         setDeployment(data.deployment);
         if (data.deployment.status === "running" || data.deployment.status === "queued") {
-          source = new EventSource(`/api/deployments/${id}/stream`);
+          source = new EventSource(`/api/deployments/${id}/stream${query}`);
           source.onmessage = (event) => {
             const payload = JSON.parse(event.data) as { deployment: Deployment };
             setDeployment(payload.deployment);

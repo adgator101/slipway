@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { StatusPill } from "@/components/status-pill";
 import { api } from "@/lib/client";
 import { formatDuration, formatStamp, shortId } from "@/lib/format";
+import { readLocalAccount } from "@/lib/local-account";
 import type { Deployment, Target } from "@/lib/types";
 
 export function DeploymentsPage() {
@@ -13,7 +14,9 @@ export function DeploymentsPage() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void api<{ deployments: Deployment[] }>("/api/deployments")
+    const username = readLocalAccount().username;
+    const query = username ? `?username=${encodeURIComponent(username)}` : "";
+    void api<{ deployments: Deployment[] }>(`/api/deployments${query}`)
       .then((data) => setDeployments(data.deployments))
       .catch((err: unknown) => setError(err instanceof Error ? err.message : "Could not load history."));
   }, []);
@@ -25,7 +28,9 @@ export function DeploymentsPage() {
       <section className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
         <div>
           <h1 className="font-display text-3xl md:text-4xl">Deployments</h1>
-          <p className="mt-2 text-mute">Every deploy, including practice runs and failures.</p>
+          <p className="mt-2 text-mute">
+            Your deploys from this visit, including practice runs and failures.
+          </p>
         </div>
         <div className="flex gap-2">
           {(["all", "workshop", "coursework"] as const).map((item) => (
@@ -78,7 +83,9 @@ export function DeploymentsPage() {
             {rows.length === 0 ? (
               <tr>
                 <td className="px-5 py-8 text-mute" colSpan={7}>
-                  No deployments match this filter.
+                  {readLocalAccount().username
+                    ? "No deployments match this filter."
+                    : "Enter your username on Deploy to see your deploys."}
                 </td>
               </tr>
             ) : null}

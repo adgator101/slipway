@@ -49,7 +49,7 @@ export function OverviewPage() {
 
       {!configured ? (
         <div className="panel border-brand/30 p-4 text-sm">
-          Add your server username and GitHub repository in Settings before the first deploy.
+          Enter your server username and GitHub repository on Deploy before shipping.
         </div>
       ) : null}
 

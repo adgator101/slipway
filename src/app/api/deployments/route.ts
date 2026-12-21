@@ -1,11 +1,13 @@
+import { belongsToUsername } from "@/lib/account-scope";
 import { startDeployment } from "@/lib/engine";
 import { storeErrorResponse } from "@/lib/http";
 import { listDeployments, publicDeployment } from "@/lib/store";
 import { assertTarget } from "@/lib/validate";
 
-export async function GET() {
+export async function GET(request: Request) {
   try {
-    const deployments = await listDeployments();
+    const username = new URL(request.url).searchParams.get("username") ?? "";
+    const deployments = (await listDeployments()).filter((item) => belongsToUsername(item, username));
     return Response.json({ deployments: deployments.map(publicDeployment) });
   } catch (error) {
     return storeErrorResponse(error, "Could not load deployments.");
