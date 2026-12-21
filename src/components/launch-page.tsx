@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useConsole } from "@/components/console-context";
 import { Pipeline } from "@/components/pipeline";
 import { api } from "@/lib/client";
+import { readLocalAccount } from "@/lib/local-account";
 import { STAGE_DEFS, type Deployment, type Target } from "@/lib/types";
 
 export function LaunchPage() {
@@ -37,6 +38,7 @@ export function LaunchPage() {
     setBusy(true);
     setError(null);
     try {
+      const account = readLocalAccount();
       const result = await api<{ deployment: Deployment }>("/api/deployments", {
         method: "POST",
         body: JSON.stringify({
@@ -47,6 +49,8 @@ export function LaunchPage() {
           simulate,
           sshPassword,
           dbPassword: dbPassword || sshPassword,
+          username: account.username,
+          repoUrl: account.repoUrl,
         }),
       });
       router.push(`/deployments/${result.deployment.id}`);

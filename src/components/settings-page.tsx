@@ -3,18 +3,17 @@
 import { useEffect, useState } from "react";
 import { useConsole } from "@/components/console-context";
 import { api } from "@/lib/client";
+import { readLocalAccount, writeLocalAccount } from "@/lib/local-account";
 import type { ConnectionTestResult, Settings } from "@/lib/types";
 
 type SettingsResponse = {
   settings: Settings;
   defaults: Settings;
-  legacy: Partial<Settings> | null;
 };
 
 export function SettingsPage() {
   const { refresh } = useConsole();
   const [form, setForm] = useState<Settings | null>(null);
-  const [legacy, setLegacy] = useState<Partial<Settings> | null>(null);
   const [sshPassword, setSshPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -24,8 +23,12 @@ export function SettingsPage() {
   useEffect(() => {
     void api<SettingsResponse>("/api/settings")
       .then((data) => {
-        setForm(data.settings);
-        setLegacy(data.legacy);
+        const account = readLocalAccount();
+        setForm({
+          ...data.settings,
+          username: account.username,
+          repoUrl: account.repoUrl,
+        });
       })
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Could not load settings.");
@@ -44,6 +47,7 @@ export function SettingsPage() {
     setError(null);
     try {
       await api("/api/settings", { method: "PUT", body: JSON.stringify({ ...form, onboarded: true }) });
+      writeLocalAccount({ username: form.username, repoUrl: form.repoUrl });
       setMessage("Settings saved. Passwords are never stored.");
       await refresh(true);
     } catch (err) {
@@ -59,10 +63,11 @@ export function SettingsPage() {
     try {
       if (form) {
         await api("/api/settings", { method: "PUT", body: JSON.stringify({ ...form, onboarded: true }) });
+        writeLocalAccount({ username: form.username, repoUrl: form.repoUrl });
       }
       const result = await api<ConnectionTestResult>("/api/connection/test", {
         method: "POST",
-        body: JSON.stringify({ sshPassword }),
+        body: JSON.stringify({ sshPassword, username: form?.username }),
       });
       setTest(result);
       setMessage("Server connection succeeded.");
@@ -82,8 +87,9 @@ export function SettingsPage() {
       <section>
         <h1 className="font-display text-3xl md:text-4xl">Settings</h1>
         <p className="mt-2 max-w-2xl text-mute">
-          These are the same values deploy.sh asks for. Slipway stores the host, username, repository, and domain
-          in Supabase. Passwords are entered for each deploy.
+          These are the same values deploy.sh asks for. Host, port, and domain are shared for the class.
+          Username and GitHub repository are used for this visit only and are not saved for the next person.
+          Passwords are entered for each deploy.
         </p>
       </section>
 
@@ -92,34 +98,6 @@ export function SettingsPage() {
         server, and that server pulls the chosen branch from GitHub. Settings and deploy history are stored in
         Supabase, not on the server disk.
       </div>
-
-      {legacy?.username ? (
-        <div className="panel flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
-          <p className="text-sm text-mute">
-            Found saved deploy.sh settings for <span className="font-mono text-text">{legacy.username}</span>.
-          </p>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() =>
-              setForm((current) =>
-                current
-                  ? {
-                      ...current,
-                      serverHost: legacy.serverHost || current.serverHost,
-                      serverPort: legacy.serverPort || current.serverPort,
-                      username: legacy.username || current.username,
-                      repoUrl: legacy.repoUrl || current.repoUrl,
-                      baseDomain: legacy.baseDomain || current.baseDomain,
-                    }
-                  : current,
-              )
-            }
-          >
-            Import deploy.sh settings
-          </button>
-        </div>
-      ) : null}
 
       <section className="panel grid gap-4 p-5 md:grid-cols-2">
         <Field label="SSH host" value={form.serverHost} onChange={(value) => update("serverHost", value)} />

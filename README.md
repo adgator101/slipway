@@ -16,7 +16,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Storage
 
-Settings, deploy history, and health samples live in Supabase. Passwords are still entered per deploy and are not stored. The service role key stays on the server.
+Host, port, domain, deploy history, and health samples live in Supabase. Server username and GitHub repository are not stored, so the next person does not inherit the last student's account. Passwords are still entered per deploy and are not stored. The service role key stays on the server.
 
 ## Cloud hosting
 
@@ -26,7 +26,7 @@ On Vercel, add the same two Supabase environment variables to the project.
 
 ## First launch
 
-1. Open **Settings** and enter your server username, GitHub repo, and host details. You can import values already saved by `deploy.sh`.
+1. Open **Settings** and enter your server username, GitHub repo, and host details.
 2. Test SSH with your server password. The password is not stored.
 3. Open **Launch**, pick workshop or coursework, and ship.
 

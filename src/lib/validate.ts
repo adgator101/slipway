@@ -12,11 +12,25 @@ export function assertTarget(value: string): Target {
   throw new Error("Target must be workshop or coursework.");
 }
 
-export function validateSettings(input: Partial<Settings>): Settings {
+export function validateUsername(value: unknown): string {
+  const username = String(value ?? "").trim();
+  if (!USERNAME_RE.test(username)) {
+    throw new Error("Username must be a simple server account name.");
+  }
+  return username;
+}
+
+export function validateRepoUrl(value: unknown): string {
+  const repoUrl = String(value ?? "").trim();
+  if (!REPO_RE.test(repoUrl)) {
+    throw new Error("Repository URL must be an HTTPS Git URL.");
+  }
+  return repoUrl;
+}
+
+export function validateSharedSettings(input: Partial<Settings>): Omit<Settings, "username" | "repoUrl"> {
   const serverHost = String(input.serverHost ?? "").trim();
   const serverPort = String(input.serverPort ?? "").trim();
-  const username = String(input.username ?? "").trim();
-  const repoUrl = String(input.repoUrl ?? "").trim();
   const baseDomain = String(input.baseDomain ?? "").trim().replace(/\/$/, "");
 
   if (!HOST_RE.test(serverHost)) {
@@ -26,12 +40,6 @@ export function validateSettings(input: Partial<Settings>): Settings {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("SSH port must be a number between 1 and 65535.");
   }
-  if (!USERNAME_RE.test(username)) {
-    throw new Error("Username must be a simple server account name.");
-  }
-  if (!REPO_RE.test(repoUrl)) {
-    throw new Error("Repository URL must be an HTTPS Git URL.");
-  }
   if (!/^https?:\/\/.+/i.test(baseDomain)) {
     throw new Error("Base domain must start with http:// or https://.");
   }
@@ -39,10 +47,16 @@ export function validateSettings(input: Partial<Settings>): Settings {
   return {
     serverHost,
     serverPort,
-    username,
-    repoUrl,
     baseDomain,
     onboarded: Boolean(input.onboarded),
+  };
+}
+
+export function validateSettings(input: Partial<Settings>): Settings {
+  return {
+    ...validateSharedSettings(input),
+    username: validateUsername(input.username),
+    repoUrl: validateRepoUrl(input.repoUrl),
   };
 }
 

@@ -5,7 +5,8 @@ export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
     const probe = url.searchParams.get("probe") === "1";
-    const overview = await buildOverview(probe);
+    const username = url.searchParams.get("username") ?? "";
+    const overview = await buildOverview(probe, username);
     return Response.json(overview);
   } catch (error) {
     return storeErrorResponse(error, "Could not load overview.");

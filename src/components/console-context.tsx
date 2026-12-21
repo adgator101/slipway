@@ -2,6 +2,8 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/client";
+import { appUrl, dbName, isConfigured } from "@/lib/defaults";
+import { readLocalAccount } from "@/lib/local-account";
 import type { Overview } from "@/lib/types";
 
 type ConsoleContextValue = {
@@ -13,6 +15,38 @@ type ConsoleContextValue = {
 
 const ConsoleContext = createContext<ConsoleContextValue | null>(null);
 
+function overviewPath(probe: boolean): string {
+  const params = new URLSearchParams();
+  if (probe) {
+    params.set("probe", "1");
+  }
+  const account = readLocalAccount();
+  if (account.username) {
+    params.set("username", account.username);
+  }
+  const query = params.toString();
+  return query ? `/api/overview?${query}` : "/api/overview";
+}
+
+function withLocalAccount(data: Overview): Overview {
+  const account = readLocalAccount();
+  const settings = {
+    ...data.settings,
+    username: account.username,
+    repoUrl: account.repoUrl,
+  };
+  return {
+    ...data,
+    settings,
+    configured: isConfigured(settings),
+    environments: data.environments.map((env) => ({
+      ...env,
+      dbName: settings.username ? dbName(settings.username, env.target) : `username_${env.target}`,
+      url: settings.username ? appUrl(settings, env.target) : `${settings.baseDomain}/~username/${env.target}`,
+    })),
+  };
+}
+
 export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -20,8 +54,8 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(async (probe = false) => {
     try {
-      const data = await api<Overview>(`/api/overview${probe ? "?probe=1" : ""}`);
-      setOverview(data);
+      const data = await api<Overview>(overviewPath(probe));
+      setOverview(withLocalAccount(data));
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load console.");
@@ -34,12 +68,12 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
 
     const load = (probe: boolean) => {
-      api<Overview>(`/api/overview${probe ? "?probe=1" : ""}`)
+      api<Overview>(overviewPath(probe))
         .then((data) => {
           if (!alive) {
             return;
           }
-          setOverview(data);
+          setOverview(withLocalAccount(data));
           setError(null);
         })
         .catch((err: unknown) => {

@@ -17,7 +17,12 @@ function emptyStore(): StoreData {
 function asStore(payload: unknown): StoreData {
   const parsed = (payload ?? {}) as Partial<StoreData>;
   return {
-    settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
+    settings: {
+      ...DEFAULT_SETTINGS,
+      ...parsed.settings,
+      username: "",
+      repoUrl: "",
+    },
     deployments: ((parsed.deployments ?? []) as Array<Deployment & { demo?: boolean }>).filter(
       (item) => !item.demo,
     ),
@@ -75,7 +80,11 @@ export async function getSettings(): Promise<Settings> {
 export async function saveSettings(settings: Settings): Promise<Settings> {
   return enqueue(async () => {
     const store = await readStore();
-    store.settings = settings;
+    store.settings = {
+      ...settings,
+      username: "",
+      repoUrl: "",
+    };
     await persist(store);
     return store.settings;
   });

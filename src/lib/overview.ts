@@ -4,11 +4,12 @@ import { computeMetrics, latestHealth } from "./metrics";
 import { getSettings, listDeployments, publicDeployment } from "./store";
 import { TARGETS, type EnvironmentSnapshot, type Overview } from "./types";
 
-export async function buildOverview(probe = false): Promise<Overview> {
-  const settings = await getSettings();
+export async function buildOverview(probe = false, username = ""): Promise<Overview> {
+  const stored = await getSettings();
+  const settings = { ...stored, username: username.trim() };
   const deployments = await listDeployments();
   const health = settings.username
-    ? await probeAll(probe).catch(() => [])
+    ? await probeAll(probe, settings.username).catch(() => [])
     : [];
   const metrics = computeMetrics(deployments, health);
 

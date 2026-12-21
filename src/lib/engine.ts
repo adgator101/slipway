@@ -11,7 +11,7 @@ import {
   type StageId,
   type Target,
 } from "./types";
-import { validateBranch } from "./validate";
+import { validateBranch, validateSettings } from "./validate";
 
 type Listener = (deployment: Deployment) => void;
 
@@ -27,6 +27,8 @@ export type StartDeployInput = {
   simulate: boolean;
   sshPassword?: string;
   dbPassword?: string;
+  username?: string;
+  repoUrl?: string;
 };
 
 function nowIso(): string {
@@ -187,7 +189,11 @@ async function runSimulated(deployment: Deployment): Promise<void> {
 }
 
 async function runReal(deployment: Deployment, input: StartDeployInput): Promise<void> {
-  const settings = await getSettings();
+  const settings = validateSettings({
+    ...(await getSettings()),
+    username: input.username,
+    repoUrl: input.repoUrl,
+  });
   const secrets = [input.sshPassword ?? "", input.dbPassword ?? ""];
   let session: Awaited<ReturnType<typeof connectSsh>> | null = null;
   let buffer = "";
@@ -247,7 +253,7 @@ async function runReal(deployment: Deployment, input: StartDeployInput): Promise
     setStage(deployment, "health", "running");
     appendLog(deployment, "system", `Probing ${deployment.url}/`, secrets);
     await persist(deployment);
-    const health = await probeTarget(deployment.target);
+    const health = await probeTarget(deployment.target, settings.username);
     if (health.ok) {
       appendLog(
         deployment,
@@ -281,7 +287,11 @@ async function runReal(deployment: Deployment, input: StartDeployInput): Promise
 }
 
 export async function startDeployment(input: StartDeployInput): Promise<Deployment> {
-  const settings = await getSettings();
+  const settings = validateSettings({
+    ...(await getSettings()),
+    username: input.username,
+    repoUrl: input.repoUrl,
+  });
   if (!isConfigured(settings)) {
     throw new Error("Finish server settings before launching.");
   }

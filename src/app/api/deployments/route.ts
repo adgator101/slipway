@@ -22,6 +22,8 @@ export async function POST(request: Request) {
       simulate?: boolean;
       sshPassword?: string;
       dbPassword?: string;
+      username?: string;
+      repoUrl?: string;
     };
     const deployment = await startDeployment({
       target: assertTarget(String(body.target ?? "")),
@@ -31,6 +33,8 @@ export async function POST(request: Request) {
       simulate: Boolean(body.simulate),
       sshPassword: body.sshPassword,
       dbPassword: body.dbPassword,
+      username: body.username,
+      repoUrl: body.repoUrl,
     });
     return Response.json({ deployment: publicDeployment(deployment) }, { status: 201 });
   } catch (error) {

@@ -24,11 +24,17 @@ function parseInspect(stdout: string): Partial<ConnectionTestResult> {
 export async function POST(request: Request) {
   const started = Date.now();
   try {
-    const body = (await request.json()) as { sshPassword?: string };
+    const body = (await request.json()) as { sshPassword?: string; username?: string };
     if (!body.sshPassword) {
       return Response.json({ ok: false, error: "SSH password is required.", latencyMs: 0 }, { status: 400 });
     }
-    const settings = await getSettings();
+    const settings = {
+      ...(await getSettings()),
+      username: String(body.username ?? "").trim(),
+    };
+    if (!settings.username) {
+      return Response.json({ ok: false, error: "Username is required.", latencyMs: 0 }, { status: 400 });
+    }
     const session = await connectSsh(settings, body.sshPassword);
     try {
       const result = await execScript(session.client, buildInspectScript());
