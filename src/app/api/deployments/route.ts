@@ -1,10 +1,15 @@
 import { startDeployment } from "@/lib/engine";
+import { storeErrorResponse } from "@/lib/http";
 import { listDeployments, publicDeployment } from "@/lib/store";
 import { assertTarget } from "@/lib/validate";
 
 export async function GET() {
-  const deployments = await listDeployments();
-  return Response.json({ deployments: deployments.map(publicDeployment) });
+  try {
+    const deployments = await listDeployments();
+    return Response.json({ deployments: deployments.map(publicDeployment) });
+  } catch (error) {
+    return storeErrorResponse(error, "Could not load deployments.");
+  }
 }
 
 export async function POST(request: Request) {
@@ -29,9 +34,10 @@ export async function POST(request: Request) {
     });
     return Response.json({ deployment: publicDeployment(deployment) }, { status: 201 });
   } catch (error) {
-    return Response.json(
-      { error: error instanceof Error ? error.message : "Could not start deployment." },
-      { status: 400 },
-    );
+    const message = error instanceof Error ? error.message : "Could not start deployment.";
+    if (message.includes("Supabase")) {
+      return storeErrorResponse(error, message);
+    }
+    return Response.json({ error: message }, { status: 400 });
   }
 }

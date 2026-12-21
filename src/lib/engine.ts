@@ -300,7 +300,6 @@ export async function startDeployment(input: StartDeployInput): Promise<Deployme
     seed: input.seed,
     updateEnv: input.updateEnv,
     simulate: input.simulate,
-    demo: false,
     status: "queued",
     startedAt: nowIso(),
     url: appUrl(settings, input.target),

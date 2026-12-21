@@ -1,13 +1,10 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import path from "node:path";
 import { DEFAULT_SETTINGS } from "./defaults";
+import { getSupabase } from "./supabase";
 import type { Deployment, HealthSample, Settings, StoreData } from "./types";
 
-const DATA_DIR = process.env.SLIPWAY_DATA_DIR || path.join(process.cwd(), ".data");
-const STORE_FILE = path.join(DATA_DIR, "store.json");
+const STORE_ID = "default";
 
 let writeChain: Promise<void> = Promise.resolve();
-let cache: StoreData | null = null;
 
 function emptyStore(): StoreData {
   return {
@@ -17,29 +14,44 @@ function emptyStore(): StoreData {
   };
 }
 
+function asStore(payload: unknown): StoreData {
+  const parsed = (payload ?? {}) as Partial<StoreData>;
+  return {
+    settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
+    deployments: ((parsed.deployments ?? []) as Array<Deployment & { demo?: boolean }>).filter(
+      (item) => !item.demo,
+    ),
+    health: parsed.health ?? [],
+  };
+}
+
 async function readStore(): Promise<StoreData> {
-  if (cache) {
-    return cache;
+  const supabase = getSupabase();
+  const { data, error } = await supabase
+    .from("slipway_store")
+    .select("payload")
+    .eq("id", STORE_ID)
+    .maybeSingle();
+
+  if (error) {
+    throw new Error(`Could not read Slipway data from Supabase: ${error.message}`);
   }
-  try {
-    const raw = await readFile(STORE_FILE, "utf8");
-    const parsed = JSON.parse(raw) as StoreData;
-    cache = {
-      settings: { ...DEFAULT_SETTINGS, ...parsed.settings },
-      deployments: parsed.deployments ?? [],
-      health: parsed.health ?? [],
-    };
-    return cache;
-  } catch {
-    cache = emptyStore();
-    return cache;
+  if (!data) {
+    return emptyStore();
   }
+  return asStore(data.payload);
 }
 
 async function persist(data: StoreData): Promise<void> {
-  await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(STORE_FILE, JSON.stringify(data, null, 2), "utf8");
-  cache = data;
+  const supabase = getSupabase();
+  const { error } = await supabase.from("slipway_store").upsert({
+    id: STORE_ID,
+    payload: data,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) {
+    throw new Error(`Could not save Slipway data to Supabase: ${error.message}`);
+  }
 }
 
 function enqueue<T>(work: () => Promise<T>): Promise<T> {
@@ -112,14 +124,6 @@ export async function appendHealth(samples: HealthSample[]): Promise<void> {
   await enqueue(async () => {
     const store = await readStore();
     store.health = [...samples, ...store.health].slice(0, 240);
-    await persist(store);
-  });
-}
-
-export async function clearDemoData(): Promise<void> {
-  await enqueue(async () => {
-    const store = await readStore();
-    store.deployments = store.deployments.filter((item) => !item.demo);
     await persist(store);
   });
 }

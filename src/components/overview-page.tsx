@@ -5,7 +5,6 @@ import { BarChart, Sparkline } from "@/components/charts";
 import { useConsole } from "@/components/console-context";
 import { StatusLamp } from "@/components/marks";
 import { StatusPill } from "@/components/status-pill";
-import { api } from "@/lib/client";
 import { formatDuration, formatRelative, percent, shortId } from "@/lib/format";
 
 export function OverviewPage() {
@@ -55,18 +54,8 @@ export function OverviewPage() {
       ) : null}
 
       {metrics.total === 0 ? (
-        <div className="panel flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
-          <p className="text-sm text-mute">No deployments yet. You can load sample activity to preview the dashboard.</p>
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={async () => {
-              await api("/api/demo", { method: "POST" });
-              await refresh(false);
-            }}
-          >
-            Load sample activity
-          </button>
+        <div className="panel p-4 text-sm text-mute">
+          No deployments yet. Start a workshop or coursework deploy to fill this dashboard.
         </div>
       ) : null}
 

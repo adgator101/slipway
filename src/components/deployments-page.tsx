@@ -63,7 +63,6 @@ export function DeploymentsPage() {
                   <Link href={`/deployments/${item.id}`} className="text-brand">
                     {shortId(item.id)}
                     {item.simulate ? " · practice" : ""}
-                    {item.demo ? " · sample" : ""}
                   </Link>
                 </td>
                 <td className="px-5 py-3 capitalize">{item.target}</td>

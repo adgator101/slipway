@@ -1,19 +1,28 @@
 # Slipway
 
-Local CD console for the Advanced Fullstack course server. It wraps the same Laravel deploy pipeline as `deploy.sh`, with a browser UI for people who do not want to live in the terminal.
+CD console for the Advanced Fullstack course server. It wraps the same Laravel deploy pipeline as `deploy.sh`, with a browser UI for people who do not want to live in the terminal.
 
 ## Run
 
 ```bash
 npm install
+cp .env.example .env.local
 npm run dev
 ```
 
+Fill in `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env.local`, then run `supabase/schema.sql` in the Supabase SQL editor.
+
 Open [http://localhost:3000](http://localhost:3000).
+
+## Storage
+
+Settings, deploy history, and health samples live in Supabase. Passwords are still entered per deploy and are not stored. The service role key stays on the server.
 
 ## Cloud hosting
 
-Students only need a browser. The hosted Slipway server still SSHs to the college machine, and that machine pulls the selected branch from GitHub. Host it on a persistent Node.js service such as a VPS, Railway, or Render. Serverless hosts with short timeouts are a poor fit because a deploy usually takes close to a minute. Set `SLIPWAY_DATA_DIR` if the data folder should live on a mounted disk.
+Students only need a browser. The hosted Slipway server still SSHs to the college machine, and that machine pulls the selected branch from GitHub. Serverless hosts with short timeouts are a poor fit for a live deploy, because a deploy usually takes close to a minute.
+
+On Vercel, add the same two Supabase environment variables to the project.
 
 ## First launch
 

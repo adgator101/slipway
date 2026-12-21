@@ -22,10 +22,14 @@ export function SettingsPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void api<SettingsResponse>("/api/settings").then((data) => {
-      setForm(data.settings);
-      setLegacy(data.legacy);
-    });
+    void api<SettingsResponse>("/api/settings")
+      .then((data) => {
+        setForm(data.settings);
+        setLegacy(data.legacy);
+      })
+      .catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : "Could not load settings.");
+      });
   }, []);
 
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
@@ -70,7 +74,7 @@ export function SettingsPage() {
   }
 
   if (!form) {
-    return <p className="text-sm text-mute">Loading settings…</p>;
+    return error ? <p className="text-fail">{error}</p> : <p className="text-sm text-mute">Loading settings…</p>;
   }
 
   return (
@@ -78,15 +82,15 @@ export function SettingsPage() {
       <section>
         <h1 className="font-display text-3xl md:text-4xl">Settings</h1>
         <p className="mt-2 max-w-2xl text-mute">
-          These are the same values deploy.sh asks for. Slipway stores the host, username, repository, and domain.
-          Passwords are entered for each deploy.
+          These are the same values deploy.sh asks for. Slipway stores the host, username, repository, and domain
+          in Supabase. Passwords are entered for each deploy.
         </p>
       </section>
 
       <div className="panel p-4 text-sm text-mute">
         If Slipway is hosted in the cloud, your laptop does not SSH. The hosted app still connects to the college
-        server, and that server pulls the chosen branch from GitHub. Use a host that can run Node.js for more than a
-        minute and keep a persistent disk, such as a VPS, Railway, or Render.
+        server, and that server pulls the chosen branch from GitHub. Settings and deploy history are stored in
+        Supabase, not on the server disk.
       </div>
 
       {legacy?.username ? (
@@ -160,28 +164,6 @@ export function SettingsPage() {
         </button>
         <button type="button" disabled={busy} onClick={() => void testConnection()} className="btn btn-secondary">
           Test connection
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={async () => {
-            await api("/api/demo", { method: "POST" });
-            await refresh(false);
-            setMessage("Sample activity loaded.");
-          }}
-        >
-          Load sample activity
-        </button>
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={async () => {
-            await api("/api/demo", { method: "DELETE" });
-            await refresh(false);
-            setMessage("Sample activity cleared.");
-          }}
-        >
-          Clear sample activity
         </button>
       </div>
     </div>

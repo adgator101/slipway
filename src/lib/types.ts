@@ -54,7 +54,6 @@ export type Deployment = {
   seed: boolean;
   updateEnv: boolean;
   simulate: boolean;
-  demo: boolean;
   status: DeployStatus;
   startedAt: string;
   finishedAt?: string;

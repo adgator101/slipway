@@ -1,9 +1,15 @@
 import { readDeployment, subscribe } from "@/lib/engine";
+import { storeErrorResponse } from "@/lib/http";
 import { publicDeployment } from "@/lib/store";
 
 export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const existing = await readDeployment(id);
+  let existing;
+  try {
+    existing = await readDeployment(id);
+  } catch (error) {
+    return storeErrorResponse(error, "Could not load deployment.");
+  }
   if (!existing) {
     return Response.json({ error: "Deployment not found." }, { status: 404 });
   }
