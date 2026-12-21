@@ -33,7 +33,7 @@ function ShellInner({ children }: { children: React.ReactNode }) {
         }`}
       >
         <Link href="/" className="flex items-center gap-3 px-5 py-5" onClick={() => setOpen(false)}>
-          <SlipwayMark className="h-8 w-8" />
+          <SlipwayMark className="h-9 w-9" />
           <div>
             <div className="font-display text-xl leading-none">Slipway</div>
             <div className="mt-1 text-xs text-sidebar-mute">Course deploy</div>
@@ -90,6 +90,10 @@ function ShellInner({ children }: { children: React.ReactNode }) {
           <button type="button" className="btn btn-secondary" onClick={() => setOpen(true)}>
             Menu
           </button>
+          <Link href="/" className="flex items-center gap-2">
+            <SlipwayMark className="h-8 w-8" />
+            <span className="font-display text-lg leading-none">Slipway</span>
+          </Link>
           <button type="button" className="btn btn-secondary" onClick={toggle}>
             {theme === "dark" ? "Light" : "Dark"}
           </button>
