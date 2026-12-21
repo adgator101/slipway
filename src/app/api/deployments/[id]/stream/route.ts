@@ -1,0 +1,51 @@
+import { readDeployment, subscribe } from "@/lib/engine";
+import { publicDeployment } from "@/lib/store";
+
+export async function GET(request: Request, ctx: { params: Promise<{ id: string }> }) {
+  const { id } = await ctx.params;
+  const existing = await readDeployment(id);
+  if (!existing) {
+    return Response.json({ error: "Deployment not found." }, { status: 404 });
+  }
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    start(controller) {
+      const send = (payload: unknown) => {
+        controller.enqueue(encoder.encode(`data: ${JSON.stringify(payload)}\n\n`));
+      };
+
+      send({ deployment: publicDeployment(existing) });
+
+      if (existing.status !== "running" && existing.status !== "queued") {
+        controller.close();
+        return;
+      }
+
+      const unsubscribe = subscribe(id, (deployment) => {
+        send({ deployment: publicDeployment(deployment) });
+        if (deployment.status !== "running" && deployment.status !== "queued") {
+          unsubscribe();
+          controller.close();
+        }
+      });
+
+      request.signal.addEventListener("abort", () => {
+        unsubscribe();
+        try {
+          controller.close();
+        } catch {
+          // already closed
+        }
+      });
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      "Content-Type": "text/event-stream",
+      "Cache-Control": "no-cache, no-transform",
+      Connection: "keep-alive",
+    },
+  });
+}

@@ -1,36 +1,24 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Slipway
 
-## Getting Started
+Local CD console for the Advanced Fullstack course server. It wraps the same Laravel deploy pipeline as `deploy.sh`, with a browser UI for people who do not want to live in the terminal.
 
-First, run the development server:
+## Run
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Cloud hosting
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Students only need a browser. The hosted Slipway server still SSHs to the college machine, and that machine pulls the selected branch from GitHub. Host it on a persistent Node.js service such as a VPS, Railway, or Render. Serverless hosts with short timeouts are a poor fit because a deploy usually takes close to a minute. Set `SLIPWAY_DATA_DIR` if the data folder should live on a mounted disk.
 
-## Learn More
+## First launch
 
-To learn more about Next.js, take a look at the following resources:
+1. Open **Settings** and enter your server username, GitHub repo, and host details. You can import values already saved by `deploy.sh`.
+2. Test SSH with your server password. The password is not stored.
+3. Open **Launch**, pick workshop or coursework, and ship.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Workshop and coursework map to `~/apps/workshop` and `~/apps/coursework` on the college server, with databases named `{username}_workshop` and `{username}_coursework`.
