@@ -16,7 +16,7 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Storage
 
-Host, port, domain, deploy history, and health samples live in Supabase. Server username and GitHub repository are not stored, so the next person does not inherit the last student's account. Passwords are still entered per deploy and are not stored. The service role key stays on the server.
+Host, port, domain, deploy history, and health samples live in Supabase. Each browser remembers its own server username and GitHub repository, so reopening Slipway on the same device does not ask again. Those two values are not stored in the shared database. Passwords are still entered per deploy and are not stored. The service role key stays on the server.
 
 ## Cloud hosting
 

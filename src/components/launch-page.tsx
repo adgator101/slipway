@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useConsole } from "@/components/console-context";
 import { Pipeline } from "@/components/pipeline";
 import { api } from "@/lib/client";
@@ -13,12 +13,10 @@ export function LaunchPage() {
   const params = useSearchParams();
   const { overview, refresh } = useConsole();
   const initialTarget = params.get("target") === "coursework" ? "coursework" : "workshop";
-  const saved = readLocalAccount();
-
   const [target, setTarget] = useState<Target>(initialTarget);
   const [branch, setBranch] = useState("main");
-  const [username, setUsername] = useState(saved.username);
-  const [repoUrl, setRepoUrl] = useState(saved.repoUrl);
+  const [username, setUsername] = useState("");
+  const [repoUrl, setRepoUrl] = useState("");
   const [seed, setSeed] = useState(false);
   const [updateEnv, setUpdateEnv] = useState(false);
   const [simulate, setSimulate] = useState(false);
@@ -36,6 +34,12 @@ export function LaunchPage() {
       })),
     [seed],
   );
+  useEffect(() => {
+    const saved = readLocalAccount();
+    setUsername(saved.username);
+    setRepoUrl(saved.repoUrl);
+  }, []);
+
   const ready = Boolean(username.trim() && repoUrl.trim() && (simulate || sshPassword));
 
   function rememberAccount(nextUsername: string, nextRepoUrl: string) {
@@ -169,7 +173,7 @@ export function LaunchPage() {
                 />
               </label>
               <p className="mt-2 text-sm text-mute">
-                Username, repository, and passwords are used for this visit only. They are not saved for the next person.
+                This browser remembers your username and repository. Passwords are used for this deploy only.
               </p>
             </>
           ) : null}

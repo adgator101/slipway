@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useConsole } from "@/components/console-context";
 import { api } from "@/lib/client";
-import { readLocalAccount, writeLocalAccount } from "@/lib/local-account";
+import { clearLocalAccount, readLocalAccount, writeLocalAccount } from "@/lib/local-account";
 import type { ConnectionTestResult, Settings } from "@/lib/types";
 
 type SettingsResponse = {
@@ -48,13 +48,21 @@ export function SettingsPage() {
     try {
       await api("/api/settings", { method: "PUT", body: JSON.stringify({ ...form, onboarded: true }) });
       writeLocalAccount({ username: form.username, repoUrl: form.repoUrl });
-      setMessage("Host details saved. Username and repository stay on this visit only.");
+      setMessage("Saved. This browser will remember your username and repository.");
       await refresh(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not save.");
     } finally {
       setBusy(false);
     }
+  }
+
+  async function forgetAccount() {
+    clearLocalAccount();
+    setForm((current) => (current ? { ...current, username: "", repoUrl: "" } : current));
+    setTest(null);
+    setMessage("Forgot the username and repository saved in this browser.");
+    await refresh(true);
   }
 
   async function testConnection() {
@@ -88,8 +96,8 @@ export function SettingsPage() {
         <h1 className="font-display text-3xl md:text-4xl">Settings</h1>
         <p className="mt-2 max-w-2xl text-mute">
           These are the same values deploy.sh asks for. Host, port, and domain are shared for the class.
-          Username and GitHub repository are used for this visit only and are not saved for the next person.
-          Passwords are entered for each deploy.
+          Your username and GitHub repository stay in this browser, so reopening Slipway on this device
+          does not ask for them again. Another phone or laptop starts empty. Passwords are entered for each deploy.
         </p>
       </section>
 
@@ -142,6 +150,9 @@ export function SettingsPage() {
         </button>
         <button type="button" disabled={busy} onClick={() => void testConnection()} className="btn btn-secondary">
           Test connection
+        </button>
+        <button type="button" disabled={busy} onClick={() => void forgetAccount()} className="btn btn-secondary">
+          Forget this account
         </button>
       </div>
     </div>
