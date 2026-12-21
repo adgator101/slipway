@@ -18,11 +18,13 @@ Open [http://localhost:3000](http://localhost:3000).
 
 Host, port, domain, deploy history, and health samples live in Supabase. Each browser remembers its own server username and GitHub repository, so reopening Slipway on the same device does not ask again. Those two values are not stored in the shared database. Passwords are still entered per deploy and are not stored. The service role key stays on the server.
 
+Overview checks that remembered GitHub repository for new branches and new commits, then suggests a deploy. Slipway does not ship automatically.
+
 ## Cloud hosting
 
 Students only need a browser. The hosted Slipway server still SSHs to the college machine, and that machine pulls the selected branch from GitHub. Serverless hosts with short timeouts are a poor fit for a live deploy, because a deploy usually takes close to a minute.
 
-On Vercel, add the same two Supabase environment variables to the project.
+On Vercel, add the same two Supabase environment variables to the project. `GITHUB_TOKEN` is optional.
 
 ## First launch
 

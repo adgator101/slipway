@@ -13,8 +13,9 @@ export function LaunchPage() {
   const params = useSearchParams();
   const { overview, refresh } = useConsole();
   const initialTarget = params.get("target") === "coursework" ? "coursework" : "workshop";
+  const initialBranch = params.get("branch")?.trim() || "main";
   const [target, setTarget] = useState<Target>(initialTarget);
-  const [branch, setBranch] = useState("main");
+  const [branch, setBranch] = useState(initialBranch);
   const [username, setUsername] = useState("");
   const [repoUrl, setRepoUrl] = useState("");
   const [seed, setSeed] = useState(false);
@@ -39,6 +40,17 @@ export function LaunchPage() {
     setUsername(saved.username);
     setRepoUrl(saved.repoUrl);
   }, []);
+
+  useEffect(() => {
+    const nextTarget = params.get("target");
+    const nextBranch = params.get("branch")?.trim();
+    if (nextTarget === "coursework" || nextTarget === "workshop") {
+      setTarget(nextTarget);
+    }
+    if (nextBranch) {
+      setBranch(nextBranch);
+    }
+  }, [params]);
 
   const ready = Boolean(username.trim() && repoUrl.trim() && (simulate || sshPassword));
 

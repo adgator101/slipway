@@ -1,14 +1,73 @@
 "use client";
 
 import Link from "next/link";
+import { useCallback, useEffect, useState } from "react";
 import { BarChart, Sparkline } from "@/components/charts";
 import { useConsole } from "@/components/console-context";
 import { StatusLamp } from "@/components/marks";
 import { StatusPill } from "@/components/status-pill";
+import { api } from "@/lib/client";
 import { formatDuration, formatRelative, percent, shortId } from "@/lib/format";
+import type { GitHubBranch } from "@/lib/github";
+import {
+  buildChangeSuggestions,
+  dismissChange,
+  readDismissedChanges,
+  readSeenBranches,
+  rememberSeenBranches,
+  writeSeenBranches,
+  type ChangeSuggestion,
+  type LiveTarget,
+} from "@/lib/repo-watch";
+
+type ChangesResponse = {
+  repo: string;
+  checkedAt: string;
+  branches: GitHubBranch[];
+  live: LiveTarget[];
+};
 
 export function OverviewPage() {
   const { overview, loading, error, refresh } = useConsole();
+  const [suggestions, setSuggestions] = useState<ChangeSuggestion[]>([]);
+  const [changeError, setChangeError] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+
+  const username = overview?.settings.username ?? "";
+  const repoUrl = overview?.settings.repoUrl ?? "";
+
+  const checkChanges = useCallback(async () => {
+    if (!username || !repoUrl) {
+      setSuggestions([]);
+      setChangeError(null);
+      return;
+    }
+    setChecking(true);
+    try {
+      const params = new URLSearchParams({ username, repoUrl });
+      const data = await api<ChangesResponse>(`/api/changes?${params.toString()}`);
+      const names = data.branches.map((branch) => branch.name);
+      const seen = readSeenBranches(repoUrl);
+      if (!seen) {
+        writeSeenBranches(repoUrl, names);
+      }
+      const dismissed = new Set(readDismissedChanges(repoUrl));
+      setSuggestions(
+        buildChangeSuggestions(data.branches, data.live, seen ?? names).filter((item) => !dismissed.has(item.id)),
+      );
+      setChangeError(null);
+    } catch (err) {
+      setChangeError(err instanceof Error ? err.message : "Could not check GitHub for changes.");
+    } finally {
+      setChecking(false);
+    }
+  }, [repoUrl, username]);
+
+  useEffect(() => {
+    void checkChanges();
+    const timer = window.setInterval(() => void checkChanges(), 60_000);
+    return () => window.clearInterval(timer);
+  }, [checkChanges]);
 
   if (loading && !overview) {
     return <p className="text-sm text-mute">Loading dashboard…</p>;
@@ -22,6 +81,12 @@ export function OverviewPage() {
 
   const { metrics, environments, recentDeployments, configured } = overview;
 
+  function dismissSuggestion(suggestion: ChangeSuggestion) {
+    rememberSeenBranches(repoUrl, [suggestion.branch]);
+    dismissChange(repoUrl, suggestion.id);
+    setSuggestions((current) => current.filter((item) => item.id !== suggestion.id));
+  }
+
   return (
     <div className="space-y-6">
       <section className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
@@ -32,7 +97,14 @@ export function OverviewPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className="btn btn-secondary" onClick={() => void refresh(true)}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              void refresh(true);
+              void checkChanges();
+            }}
+          >
             Refresh status
           </button>
           {!configured ? (
@@ -51,6 +123,44 @@ export function OverviewPage() {
         <div className="panel border-brand/30 p-4 text-sm">
           Enter your server username and GitHub repository on Deploy before shipping.
         </div>
+      ) : null}
+
+      {configured && suggestions.length > 0 ? (
+        <section className="panel border-brand/30 p-5">
+          <h2 className="font-display text-2xl">Ready to deploy</h2>
+          <p className="mt-1 text-sm text-mute">
+            GitHub has changes that are not live yet. Slipway will not ship them until you deploy and enter the
+            server password.
+          </p>
+          <div className="mt-4 space-y-3">
+            {suggestions.map((suggestion) => (
+              <article key={suggestion.id} className="border border-line bg-raised/60 p-4">
+                <div className="font-semibold">{suggestion.title}</div>
+                <p className="mt-1 text-sm text-mute">{suggestion.detail}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {suggestion.targets.map((target) => (
+                    <Link
+                      key={target}
+                      href={`/launch?target=${target}&branch=${encodeURIComponent(suggestion.branch)}`}
+                      className="btn btn-primary"
+                      onClick={() => rememberSeenBranches(repoUrl, [suggestion.branch])}
+                    >
+                      Deploy {target}
+                    </Link>
+                  ))}
+                  <button type="button" className="btn btn-secondary" onClick={() => dismissSuggestion(suggestion)}>
+                    Not now
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {configured && changeError ? <p className="text-sm text-fail">{changeError}</p> : null}
+      {configured && checking && suggestions.length === 0 && !changeError ? (
+        <p className="text-sm text-mute">Checking GitHub for new branches and commits…</p>
       ) : null}
 
       {metrics.total === 0 ? (
