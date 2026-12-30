@@ -1,10 +1,13 @@
 "use client";
 
 import { startAuthentication, startRegistration } from "@simplewebauthn/browser";
+import { Moon, Sun } from "lucide-react";
 import { useState } from "react";
 import { SlipwayMark } from "@/components/marks";
+import { useTheme } from "@/components/theme";
 
 export function AdminLogin({ registered }: { registered: boolean }) {
+  const { theme, toggle } = useTheme();
   const [bootstrap, setBootstrap] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -70,6 +73,17 @@ export function AdminLogin({ registered }: { registered: boolean }) {
 
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col justify-center px-4">
+      <div className="mb-4 flex justify-end">
+        <button
+          type="button"
+          className="btn btn-secondary"
+          aria-label={theme === "dark" ? "Use light mode" : "Use dark mode"}
+          onClick={toggle}
+        >
+          {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
+          {theme === "dark" ? "Light" : "Dark"}
+        </button>
+      </div>
       <div className="panel p-6">
         <div className="flex items-center gap-3">
           <SlipwayMark className="h-10 w-10" />

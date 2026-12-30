@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { deploymentUsername } from "./account-scope";
 import { appendEvent, listDeployments, listEvents } from "./store";
-import type { AdminAnalytics, AnalyticsEvent, Deployment, Target } from "./types";
+import type {
+  AdminAnalytics,
+  AdminBreakdown,
+  AnalyticsEvent,
+  Deployment,
+  Target,
+} from "./types";
 
 const TIMEZONE = "Asia/Kathmandu";
 
@@ -163,12 +169,29 @@ export async function buildAdminAnalytics(): Promise<AdminAnalytics> {
   const visitors7Days = new Set(
     visits.filter((item) => week.has(dayKey(item.at))).map((item) => item.visitorId).filter(Boolean),
   );
+  const fortnight = new Set(days);
+  const visitors14Days = new Set(
+    visits.filter((item) => fortnight.has(dayKey(item.at))).map((item) => item.visitorId).filter(Boolean),
+  );
+  const yesterday = shiftDay(today, -1);
 
   const hourlyToday = Array.from({ length: 24 }, (_, hour) => ({
     hour,
     visits: visits.filter((item) => dayKey(item.at) === today && hourKey(item.at) === hour).length,
     deploys: finishes.filter((item) => dayKey(item.at) === today && hourKey(item.at) === hour).length,
     ssh: ssh.filter((item) => dayKey(item.at) === today && hourKey(item.at) === hour).length,
+  }));
+  const hourlyWeek = Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    visits: visits.filter((item) => week.has(dayKey(item.at)) && hourKey(item.at) === hour).length,
+    deploys: finishes.filter((item) => week.has(dayKey(item.at)) && hourKey(item.at) === hour).length,
+    ssh: ssh.filter((item) => week.has(dayKey(item.at)) && hourKey(item.at) === hour).length,
+  }));
+  const hourlyFortnight = Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    visits: visits.filter((item) => fortnight.has(dayKey(item.at)) && hourKey(item.at) === hour).length,
+    deploys: finishes.filter((item) => fortnight.has(dayKey(item.at)) && hourKey(item.at) === hour).length,
+    ssh: ssh.filter((item) => fortnight.has(dayKey(item.at)) && hourKey(item.at) === hour).length,
   }));
   const hourlyAll = Array.from({ length: 24 }, (_, hour) =>
     visits.filter((item) => hourKey(item.at) === hour).length +
@@ -177,47 +200,195 @@ export async function buildAdminAnalytics(): Promise<AdminAnalytics> {
   const peakToday = peak(hourlyToday.map((item) => item.visits + item.deploys + item.ssh));
   const peakAll = peak(hourlyAll);
 
-  const daily = days.map((date) => ({
-    date,
-    visitors: new Set(
-      visits.filter((item) => dayKey(item.at) === date).map((item) => item.visitorId).filter(Boolean),
-    ).size,
-    visits: visits.filter((item) => dayKey(item.at) === date).length,
-    deploys: finishes.filter((item) => dayKey(item.at) === date).length,
-    ssh: ssh.filter((item) => dayKey(item.at) === date).length,
-  }));
+  const daily = days.map((date) => {
+    const dayFinishes = finishes.filter((item) => dayKey(item.at) === date);
+    const daySsh = ssh.filter((item) => dayKey(item.at) === date);
+    return {
+      date,
+      visitors: new Set(
+        visits.filter((item) => dayKey(item.at) === date).map((item) => item.visitorId).filter(Boolean),
+      ).size,
+      visits: visits.filter((item) => dayKey(item.at) === date).length,
+      deploys: dayFinishes.length,
+      deploySuccess: dayFinishes.filter((item) => item.status === "success").length,
+      deployFailed: dayFinishes.filter((item) => item.status === "failed").length,
+      ssh: daySsh.length,
+      sshOk: daySsh.filter((item) => item.ok).length,
+    };
+  });
 
   const todayFinishes = finishes.filter((item) => dayKey(item.at) === today);
   const todaySsh = ssh.filter((item) => dayKey(item.at) === today);
+  const yesterdayFinishes = finishes.filter((item) => dayKey(item.at) === yesterday);
+  const finishes14 = finishes.filter((item) => fortnight.has(dayKey(item.at)));
+  const ssh14 = ssh.filter((item) => fortnight.has(dayKey(item.at)));
+  const ssh7 = ssh.filter((item) => week.has(dayKey(item.at)));
+
+  const todaySet = new Set([today]);
+  const yesterdaySet = new Set([yesterday]);
+  const priorWeek = new Set(days.slice(0, 7));
+  const ranges = {
+    today: {
+      ...buildBreakdown(visits, finishes, ssh, todaySet),
+      previous: periodTotals(visits, finishes, ssh, yesterdaySet),
+    },
+    "7d": {
+      ...buildBreakdown(visits, finishes, ssh, week),
+      previous: periodTotals(visits, finishes, ssh, priorWeek),
+    },
+    "14d": {
+      ...buildBreakdown(visits, finishes, ssh, fortnight),
+      previous: null,
+    },
+  };
+  const fortnightBreakdown = ranges["14d"];
 
   return {
     generatedAt: new Date().toISOString(),
     timezone: TIMEZONE,
     visitorsToday: visitorsToday.size,
     visitors7Days: visitors7Days.size,
+    visitors14Days: visitors14Days.size,
+    visitorsYesterday: new Set(
+      visits.filter((item) => dayKey(item.at) === yesterday).map((item) => item.visitorId).filter(Boolean),
+    ).size,
     pageViewsToday: visits.filter((item) => dayKey(item.at) === today).length,
     pageViews7Days: visits.filter((item) => week.has(dayKey(item.at))).length,
+    pageViews14Days: visits.filter((item) => fortnight.has(dayKey(item.at))).length,
+    pageViewsYesterday: visits.filter((item) => dayKey(item.at) === yesterday).length,
     deploysToday: todayFinishes.length,
     deploys7Days: finishes.filter((item) => week.has(dayKey(item.at))).length,
+    deploys14Days: finishes14.length,
+    deploysYesterday: yesterdayFinishes.length,
     deploySuccessToday: todayFinishes.filter((item) => item.status === "success").length,
     deployFailedToday: todayFinishes.filter((item) => item.status === "failed").length,
-    deployersToday: new Set(todayFinishes.map((item) => item.username).filter(Boolean)).size,
+    deploySuccess14Days: finishes14.filter((item) => item.status === "success").length,
+    deployFailed14Days: finishes14.filter((item) => item.status === "failed").length,
+    deployersToday: ranges.today.deployers,
+    deployers7Days: ranges["7d"].deployers,
+    deployers14Days: ranges["14d"].deployers,
     sshToday: todaySsh.length,
+    ssh7Days: ssh7.length,
+    ssh14Days: ssh14.length,
+    sshYesterday: ssh.filter((item) => dayKey(item.at) === yesterday).length,
     sshOkToday: todaySsh.filter((item) => item.ok).length,
     sshFailedToday: todaySsh.filter((item) => item.ok === false).length,
+    sshOk14Days: ssh14.filter((item) => item.ok).length,
+    sshFailed14Days: ssh14.filter((item) => item.ok === false).length,
     sshTestsToday: todaySsh.filter((item) => item.source === "test").length,
     peakHourToday: peakToday.hour,
     peakHourTodayCount: peakToday.count,
     peakHourAllTime: peakAll.hour,
     peakHourAllTimeCount: peakAll.count,
     hourlyToday,
+    hourlyWeek,
+    hourlyFortnight,
     daily,
+    pages: fortnightBreakdown.pages,
+    deployers: fortnightBreakdown.topDeployers,
+    byTarget: fortnightBreakdown.byTarget,
+    ranges,
     recent: merged
       .filter((item) => item.kind !== "visit")
       .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
-      .slice(0, 20),
+      .slice(0, 30),
     activeDeployments: deployments.filter((item) => item.status === "running" || item.status === "queued")
       .length,
     uniqueDeployers: new Set(finishes.map((item) => item.username).filter(Boolean)).size,
+  };
+}
+
+function buildBreakdown(
+  visits: AnalyticsEvent[],
+  finishes: AnalyticsEvent[],
+  ssh: AnalyticsEvent[],
+  days: Set<string>,
+): AdminBreakdown {
+  const rangeVisits = visits.filter((item) => days.has(dayKey(item.at)));
+  const rangeFinishes = finishes.filter((item) => days.has(dayKey(item.at)));
+  const rangeSsh = ssh.filter((item) => days.has(dayKey(item.at)));
+
+  const pageMap = new Map<string, { views: number; visitors: Set<string> }>();
+  for (const visit of rangeVisits) {
+    const path = visit.path || "/";
+    const row = pageMap.get(path) ?? { views: 0, visitors: new Set<string>() };
+    row.views += 1;
+    if (visit.visitorId) {
+      row.visitors.add(visit.visitorId);
+    }
+    pageMap.set(path, row);
+  }
+
+  const deployerMap = new Map<
+    string,
+    { deploys: number; successes: number; failures: number; lastAt: string }
+  >();
+  for (const item of rangeFinishes) {
+    const username = item.username || "unknown";
+    const row = deployerMap.get(username) ?? { deploys: 0, successes: 0, failures: 0, lastAt: item.at };
+    row.deploys += 1;
+    if (item.status === "success") {
+      row.successes += 1;
+    } else {
+      row.failures += 1;
+    }
+    if (item.at > row.lastAt) {
+      row.lastAt = item.at;
+    }
+    deployerMap.set(username, row);
+  }
+
+  const byTarget = {
+    workshop: { deploys: 0, successes: 0, failures: 0 },
+    coursework: { deploys: 0, successes: 0, failures: 0 },
+  };
+  for (const item of rangeFinishes) {
+    if (!item.target) {
+      continue;
+    }
+    byTarget[item.target].deploys += 1;
+    if (item.status === "success") {
+      byTarget[item.target].successes += 1;
+    } else {
+      byTarget[item.target].failures += 1;
+    }
+  }
+
+  return {
+    visitors: new Set(rangeVisits.map((item) => item.visitorId).filter(Boolean)).size,
+    pageViews: rangeVisits.length,
+    deploys: rangeFinishes.length,
+    deploySuccess: rangeFinishes.filter((item) => item.status === "success").length,
+    deployFailed: rangeFinishes.filter((item) => item.status === "failed").length,
+    deployers: new Set(rangeFinishes.map((item) => item.username).filter(Boolean)).size,
+    ssh: rangeSsh.length,
+    sshOk: rangeSsh.filter((item) => item.ok).length,
+    sshFailed: rangeSsh.filter((item) => item.ok === false).length,
+    sshTests: rangeSsh.filter((item) => item.source === "test").length,
+    pages: [...pageMap.entries()]
+      .map(([path, row]) => ({ path, views: row.views, visitors: row.visitors.size }))
+      .sort((a, b) => b.views - a.views)
+      .slice(0, 8),
+    topDeployers: [...deployerMap.entries()]
+      .map(([username, row]) => ({ username, ...row }))
+      .sort((a, b) => b.deploys - a.deploys)
+      .slice(0, 10),
+    byTarget,
+    previous: null,
+  };
+}
+
+function periodTotals(
+  visits: AnalyticsEvent[],
+  finishes: AnalyticsEvent[],
+  ssh: AnalyticsEvent[],
+  days: Set<string>,
+): { visitors: number; pageViews: number; deploys: number; ssh: number } {
+  const rangeVisits = visits.filter((item) => days.has(dayKey(item.at)));
+  return {
+    visitors: new Set(rangeVisits.map((item) => item.visitorId).filter(Boolean)).size,
+    pageViews: rangeVisits.length,
+    deploys: finishes.filter((item) => days.has(dayKey(item.at))).length,
+    ssh: ssh.filter((item) => days.has(dayKey(item.at))).length,
   };
 }

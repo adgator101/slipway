@@ -113,28 +113,89 @@ export type StoreData = {
   admin: AdminState;
 };
 
+export type AdminRangeKey = "today" | "7d" | "14d";
+
+export type AdminBreakdown = {
+  visitors: number;
+  pageViews: number;
+  deploys: number;
+  deploySuccess: number;
+  deployFailed: number;
+  deployers: number;
+  ssh: number;
+  sshOk: number;
+  sshFailed: number;
+  sshTests: number;
+  pages: { path: string; views: number; visitors: number }[];
+  topDeployers: {
+    username: string;
+    deploys: number;
+    successes: number;
+    failures: number;
+    lastAt: string;
+  }[];
+  byTarget: Record<Target, { deploys: number; successes: number; failures: number }>;
+  previous: { visitors: number; pageViews: number; deploys: number; ssh: number } | null;
+};
+
 export type AdminAnalytics = {
   generatedAt: string;
   timezone: string;
   visitorsToday: number;
   visitors7Days: number;
+  visitors14Days: number;
+  visitorsYesterday: number;
   pageViewsToday: number;
   pageViews7Days: number;
+  pageViews14Days: number;
+  pageViewsYesterday: number;
   deploysToday: number;
   deploys7Days: number;
+  deploys14Days: number;
+  deploysYesterday: number;
   deploySuccessToday: number;
   deployFailedToday: number;
+  deploySuccess14Days: number;
+  deployFailed14Days: number;
   deployersToday: number;
+  deployers7Days: number;
+  deployers14Days: number;
   sshToday: number;
+  ssh7Days: number;
+  ssh14Days: number;
+  sshYesterday: number;
   sshOkToday: number;
   sshFailedToday: number;
+  sshOk14Days: number;
+  sshFailed14Days: number;
   sshTestsToday: number;
   peakHourToday: number | null;
   peakHourTodayCount: number;
   peakHourAllTime: number | null;
   peakHourAllTimeCount: number;
   hourlyToday: { hour: number; visits: number; deploys: number; ssh: number }[];
-  daily: { date: string; visitors: number; visits: number; deploys: number; ssh: number }[];
+  hourlyWeek: { hour: number; visits: number; deploys: number; ssh: number }[];
+  hourlyFortnight: { hour: number; visits: number; deploys: number; ssh: number }[];
+  daily: {
+    date: string;
+    visitors: number;
+    visits: number;
+    deploys: number;
+    deploySuccess: number;
+    deployFailed: number;
+    ssh: number;
+    sshOk: number;
+  }[];
+  pages: { path: string; views: number; visitors: number }[];
+  deployers: {
+    username: string;
+    deploys: number;
+    successes: number;
+    failures: number;
+    lastAt: string;
+  }[];
+  byTarget: Record<Target, { deploys: number; successes: number; failures: number }>;
+  ranges: Record<AdminRangeKey, AdminBreakdown>;
   recent: AnalyticsEvent[];
   activeDeployments: number;
   uniqueDeployers: number;
