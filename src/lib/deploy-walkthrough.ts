@@ -48,7 +48,7 @@ export const CHAPTERS: { title: string; steps: WalkthroughStep[] }[] = [
       },
       {
         title: "They agree on a secret key",
-        body: "Each side makes a private number and shares only a public half. Combining the two gives both sides the same secret key, and that key is never sent. From here on, everything is encrypted.",
+        body: "Each side makes a private number and shares only a public half. Combining the two gives both the same secret key, which is never sent. Slipway also checks the server's fingerprint to be sure it's really the college server. From here on, everything is encrypted.",
         nodes: ["slipway"],
         link: "ssh",
         direction: "both",
@@ -56,6 +56,7 @@ export const CHAPTERS: { title: string; steps: WalkthroughStep[] }[] = [
         secure: true,
         commandLabel: "What each side works out",
         command: "my private half + your public half\n= the same shared key on both sides",
+        problem: "If the fingerprint doesn't match, Slipway stops before sending your password.",
         stages: ["connect"],
       },
       {
