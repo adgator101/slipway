@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowRight, ChevronDown, CircleCheck, CircleUserRound, KeyRound, Server } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useConsole } from "@/components/console-context";
 import { api } from "@/lib/client";
@@ -12,13 +14,13 @@ type SettingsResponse = {
 };
 
 export function SettingsPage() {
-  const { refresh } = useConsole();
+  const { overview, refresh } = useConsole();
   const [form, setForm] = useState<Settings | null>(null);
   const [sshPassword, setSshPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [test, setTest] = useState<ConnectionTestResult | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<"save" | "test" | "forget" | null>(null);
 
   useEffect(() => {
     void api<SettingsResponse>("/api/settings")
@@ -36,125 +38,197 @@ export function SettingsPage() {
   }, []);
 
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
+    setError(null);
+    setMessage(null);
+    setTest(null);
     setForm((current) => (current ? { ...current, [key]: value } : current));
   }
 
-  async function save() {
-    if (!form) {
-      return;
-    }
-    setBusy(true);
+  async function save(testSsh = false) {
+    if (!form) return;
+    setPending(testSsh ? "test" : "save");
     setError(null);
+    setMessage(null);
+    setTest(null);
     try {
       await api("/api/settings", { method: "PUT", body: JSON.stringify({ ...form, onboarded: true }) });
       writeLocalAccount({ username: form.username, repoUrl: form.repoUrl });
-      setMessage("Saved. This browser will remember your username and repository.");
-      await refresh(true);
+      setMessage("Settings saved.");
+      void refresh(true);
+
+      if (testSsh) {
+        const result = await api<ConnectionTestResult>("/api/connection/test", {
+          method: "POST",
+          body: JSON.stringify({ sshPassword, username: form.username }),
+        });
+        setTest(result);
+        setMessage("Settings saved. Server connection succeeded.");
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save.");
+      setError(err instanceof Error ? err.message : "Could not save settings.");
     } finally {
-      setBusy(false);
+      setSshPassword("");
+      setPending(null);
     }
   }
 
   async function forgetAccount() {
+    setPending("forget");
     clearLocalAccount();
     setForm((current) => (current ? { ...current, username: "", repoUrl: "" } : current));
-    setTest(null);
-    setMessage("Forgot the username and repository saved in this browser.");
-    await refresh(true);
-  }
-
-  async function testConnection() {
-    setBusy(true);
+    setSshPassword("");
     setError(null);
-    try {
-      if (form) {
-        await api("/api/settings", { method: "PUT", body: JSON.stringify({ ...form, onboarded: true }) });
-        writeLocalAccount({ username: form.username, repoUrl: form.repoUrl });
-      }
-      const result = await api<ConnectionTestResult>("/api/connection/test", {
-        method: "POST",
-        body: JSON.stringify({ sshPassword, username: form?.username }),
-      });
-      setTest(result);
-      setMessage("Server connection succeeded.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Connection failed.");
-    } finally {
-      setBusy(false);
-    }
+    setTest(null);
+    setMessage("Removed your username and repository from this browser.");
+    await refresh(true);
+    setPending(null);
   }
 
   if (!form) {
-    return error ? <p className="text-fail">{error}</p> : <p className="text-sm text-mute">Loading settings…</p>;
+    return error ? (
+      <p role="alert" className="text-fail">
+        {error}
+      </p>
+    ) : (
+      <p className="text-sm text-mute">Loading settings…</p>
+    );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-4xl space-y-6">
       <section>
         <h1 className="font-display text-3xl md:text-4xl">Settings</h1>
-        <p className="mt-2 max-w-2xl text-mute">
-          These are the same values deploy.sh asks for. Host, port, and domain are shared for the class.
-          Your username and GitHub repository stay in this browser, so reopening Slipway on this device
-          does not ask for them again. Another phone or laptop starts empty. Passwords are entered for each deploy.
-        </p>
+        <p className="mt-1 text-mute">Connect your server account and GitHub repository to Slipway.</p>
       </section>
-
-      <div className="panel p-4 text-sm text-mute">
-        If Slipway is hosted in the cloud, your laptop does not SSH. The hosted app still connects to the college
-        server, and that server pulls the chosen branch from GitHub. Settings and deploy history are stored in
-        Supabase, not on the server disk.
-      </div>
-
-      <section className="panel grid gap-4 p-5 md:grid-cols-2">
-        <Field label="SSH host" value={form.serverHost} onChange={(value) => update("serverHost", value)} />
-        <Field label="SSH port" value={form.serverPort} onChange={(value) => update("serverPort", value)} />
-        <Field label="Server username" value={form.username} onChange={(value) => update("username", value)} />
-        <Field label="GitHub repository URL" value={form.repoUrl} onChange={(value) => update("repoUrl", value)} />
-        <div className="md:col-span-2">
-          <Field label="Public base domain" value={form.baseDomain} onChange={(value) => update("baseDomain", value)} />
-        </div>
-        <label className="text-sm font-medium md:col-span-2">
-          Server password for connection test
-          <input
-            type="password"
-            value={sshPassword}
-            onChange={(event) => setSshPassword(event.target.value)}
-            className="field"
-            autoComplete="off"
-          />
-        </label>
-      </section>
-
-      {error ? <p className="text-sm text-fail">{error}</p> : null}
-      {message ? <p className="text-sm text-live">{message}</p> : null}
-
-      {test ? (
-        <section className="panel p-5 text-sm">
-          <h2 className="font-display text-2xl">Last connection test</h2>
-          <div className="mt-3 grid gap-2 md:grid-cols-2">
-            <div>User: {test.whoami}</div>
-            <div>Response time: {test.latencyMs}ms</div>
-            <div>Workshop folder: {test.workshopExists ? "present" : "missing"}</div>
-            <div>Coursework folder: {test.courseworkExists ? "present" : "missing"}</div>
-            <div>Workshop git repo: {test.workshopGit ? "yes" : "no"}</div>
-            <div>Coursework git repo: {test.courseworkGit ? "yes" : "no"}</div>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void save();
+        }}
+      >
+        <fieldset className="min-w-0 space-y-5" disabled={Boolean(pending)}>
+          <section className="panel p-5 sm:p-6">
+            <h2 className="font-display flex items-center gap-2.5">
+              <CircleUserRound size={20} /> Your account
+            </h2>
+            <p className="mt-1 text-mute">Your username and repository are saved in this browser.</p>
+            <div className="mt-5 grid gap-4 md:grid-cols-[1fr_1.6fr]">
+              <Field
+                label="Server username"
+                value={form.username}
+                placeholder="Your college username"
+                onChange={(value) => update("username", value)}
+              />
+              <Field
+                label="GitHub repository URL"
+                value={form.repoUrl}
+                placeholder="https://github.com/user/repo"
+                onChange={(value) => update("repoUrl", value)}
+              />
+            </div>
+          </section>
+          <details className="panel group p-5 sm:p-6">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+              <span>
+                <span className="font-display flex items-center gap-2.5 text-xl">
+                  <Server size={20} /> College server
+                </span>
+                <span className="mt-1 block text-mute">Host, port, and domain are shared with your class.</span>
+              </span>
+              <ChevronDown size={19} className="text-mute transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-5 grid gap-4 md:grid-cols-[2fr_1fr]">
+              <Field label="SSH host" value={form.serverHost} onChange={(value) => update("serverHost", value)} />
+              <Field label="SSH port" value={form.serverPort} onChange={(value) => update("serverPort", value)} />
+              <div className="md:col-span-2">
+                <Field
+                  label="Public base domain"
+                  value={form.baseDomain}
+                  onChange={(value) => update("baseDomain", value)}
+                />
+              </div>
+            </div>
+          </details>
+          <details className="panel group p-5 sm:p-6">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
+              <span>
+                <span className="font-display flex items-center gap-2.5 text-xl">
+                  <KeyRound size={20} /> Test connection
+                </span>
+                <span className="mt-1 block text-mute">
+                  Optionally check SSH access before your first deployment.
+                </span>
+              </span>
+              <ChevronDown size={19} className="text-mute transition-transform group-open:rotate-180" />
+            </summary>
+            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end">
+              <label className="flex-1 text-sm font-medium">
+                Server password
+                <input
+                  type="password"
+                  value={sshPassword}
+                  onChange={(event) => setSshPassword(event.target.value)}
+                  className="field"
+                  autoComplete="off"
+                  placeholder="Used once and never stored"
+                />
+              </label>
+              <button
+                type="button"
+                disabled={!sshPassword}
+                onClick={(event) => {
+                  if (event.currentTarget.form?.reportValidity()) void save(true);
+                }}
+                className="btn btn-secondary"
+              >
+                {pending === "test" ? "Testing…" : "Save and test"}
+              </button>
+            </div>
+            {test && (
+              <div className="mt-5 grid gap-2 border-t border-line pt-4 text-sm sm:grid-cols-2">
+                <div>User: {test.whoami}</div>
+                <div>Response time: {test.latencyMs} ms</div>
+                <div>Workshop folder: {test.workshopExists ? "present" : "missing"}</div>
+                <div>Coursework folder: {test.courseworkExists ? "present" : "missing"}</div>
+                <div>Workshop Git repo: {test.workshopGit ? "yes" : "no"}</div>
+                <div>Coursework Git repo: {test.courseworkGit ? "yes" : "no"}</div>
+              </div>
+            )}
+          </details>
+          {message && (
+            <div
+              role="status"
+              className="flex flex-wrap items-center gap-2 rounded-lg bg-live/10 px-4 py-3 text-live"
+            >
+              <CircleCheck size={18} /> {message}
+              {form.username && !pending && !error && (
+                <Link className="ml-auto flex items-center gap-2 font-semibold hover:underline" href="/launch">
+                  Continue to deploy <ArrowRight size={16} />
+                </Link>
+              )}
+            </div>
+          )}
+          {error && (
+            <p role="alert" className="wrap-anywhere text-fail">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <button type="submit" className="btn btn-primary">
+              {pending === "save" ? "Saving…" : "Save settings"}
+            </button>
+            {overview?.settings.username && (
+              <button
+                type="button"
+                onClick={() => void forgetAccount()}
+                className="py-2 text-sm font-semibold text-fail hover:underline"
+              >
+                Forget this account
+              </button>
+            )}
           </div>
-        </section>
-      ) : null}
-
-      <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} onClick={() => void save()} className="btn btn-primary">
-          Save settings
-        </button>
-        <button type="button" disabled={busy} onClick={() => void testConnection()} className="btn btn-secondary">
-          Test connection
-        </button>
-        <button type="button" disabled={busy} onClick={() => void forgetAccount()} className="btn btn-secondary">
-          Forget this account
-        </button>
-      </div>
+        </fieldset>
+      </form>
     </div>
   );
 }
@@ -163,15 +237,23 @@ function Field({
   label,
   value,
   onChange,
+  placeholder,
 }: {
   label: string;
+  placeholder?: string;
   value: string;
   onChange: (value: string) => void;
 }) {
   return (
     <label className="block text-sm font-medium">
       {label}
-      <input value={value} onChange={(event) => onChange(event.target.value)} className="field font-mono" />
+      <input
+        required
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="field font-mono"
+      />
     </label>
   );
 }
