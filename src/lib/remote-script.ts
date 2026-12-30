@@ -153,8 +153,24 @@ else
 fi
 
 stage release
-echo "==> Clearing config cache"
-php artisan config:clear
+echo "==> Preparing writable Laravel directories"
+mkdir -p storage/framework/cache storage/framework/sessions storage/framework/views storage/logs bootstrap/cache
+chmod -R ug+rwx storage bootstrap/cache || true
+echo "==> Clearing Laravel caches"
+php artisan optimize:clear || php artisan config:clear
+echo "==> Warming \${APP_URL}/"
+if command -v curl >/dev/null 2>&1; then
+  for attempt in 1 2 3 4 5; do
+    code="$(curl -k -sS -o /dev/null -w "%{http_code}" -L --max-time 10 "\${APP_URL}/" || true)"
+    echo "Warmup attempt \${attempt}: HTTP \${code:-000}"
+    if [[ "\${code}" =~ ^[23][0-9][0-9]$ ]]; then
+      break
+    fi
+    sleep 2
+  done
+else
+  echo "curl is not available on the server; skipping warmup"
+fi
 
 echo
 echo "=== Deployment complete! ==="

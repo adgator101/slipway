@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { appDir, appUrl, dbName, isConfigured } from "./defaults";
-import { probeTarget } from "./health";
+import { probeTargetUntilHealthy } from "./health";
 import { buildRemoteDeployScript } from "./remote-script";
 import { connectSsh, execScript } from "./ssh";
 import { getDeployment, getSettings, upsertDeployment } from "./store";
@@ -253,27 +253,38 @@ async function runReal(deployment: Deployment, input: StartDeployInput): Promise
     setStage(deployment, "health", "running");
     appendLog(deployment, "system", `Probing ${deployment.url}/`, secrets);
     await persist(deployment);
-    const health = await probeTarget(deployment.target, settings.username);
+    const health = await probeTargetUntilHealthy(
+      deployment.target,
+      settings.username,
+      async (attempt, sample) => {
+        if (sample.ok) {
+          appendLog(
+            deployment,
+            "system",
+            `Health probe ${sample.statusCode} in ${sample.latencyMs}ms${attempt > 1 ? ` on attempt ${attempt}` : ""}`,
+            secrets,
+          );
+        } else {
+          appendLog(
+            deployment,
+            "stderr",
+            `Health probe attempt ${attempt} failed: ${sample.error ?? "unreachable"}`,
+            secrets,
+          );
+        }
+        await persist(deployment);
+      },
+    );
     if (health.ok) {
-      appendLog(
-        deployment,
-        "system",
-        `Health probe ${health.statusCode} in ${health.latencyMs}ms`,
-        secrets,
-      );
       setStage(deployment, "health", "success");
+      finish(deployment, "success");
+      appendLog(deployment, "system", `Live at ${deployment.url}/`, secrets);
     } else {
-      appendLog(
-        deployment,
-        "stderr",
-        `Health probe failed${health.statusCode ? ` (${health.statusCode})` : ""}: ${health.error ?? "unreachable"}`,
-        secrets,
-      );
       setStage(deployment, "health", "failed");
+      const message = `App deployed, but ${deployment.url}/ is not healthy yet (${health.error ?? "unreachable"}).`;
+      finish(deployment, "failed", message);
+      appendLog(deployment, "stderr", message, secrets);
     }
-
-    finish(deployment, "success");
-    appendLog(deployment, "system", `Live at ${deployment.url}/`, secrets);
     await persist(deployment);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Deployment failed";

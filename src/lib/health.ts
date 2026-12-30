@@ -2,10 +2,28 @@ import { appUrl } from "./defaults";
 import { appendHealth, getSettings, listHealth } from "./store";
 import { TARGETS, type HealthSample, type Target } from "./types";
 
+const PROBE_TIMEOUT_MS = 8000;
+const RETRY_ATTEMPTS = 6;
+const RETRY_DELAY_MS = 2000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function describeProbeFailure(statusCode?: number, error?: string): string {
+  if (statusCode) {
+    return `HTTP ${statusCode}`;
+  }
+  if (error?.toLowerCase().includes("abort")) {
+    return "timed out";
+  }
+  return error || "unreachable";
+}
+
 async function probeUrl(url: string): Promise<Omit<HealthSample, "target" | "url" | "checkedAt">> {
   const started = Date.now();
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
     const response = await fetch(url, {
       method: "GET",
@@ -14,16 +32,19 @@ async function probeUrl(url: string): Promise<Omit<HealthSample, "target" | "url
       cache: "no-store",
       headers: { "User-Agent": "Slipway-Health/1.0" },
     });
+    const ok = response.status >= 200 && response.status < 400;
     return {
-      ok: response.status >= 200 && response.status < 400,
+      ok,
       statusCode: response.status,
       latencyMs: Date.now() - started,
+      error: ok ? undefined : describeProbeFailure(response.status),
     };
   } catch (error) {
+    const message = error instanceof Error ? error.message : "Probe failed";
     return {
       ok: false,
       latencyMs: Date.now() - started,
-      error: error instanceof Error ? error.message : "Probe failed",
+      error: describeProbeFailure(undefined, message),
     };
   } finally {
     clearTimeout(timer);
@@ -43,6 +64,22 @@ export async function probeTarget(target: Target, username?: string): Promise<He
     checkedAt: new Date().toISOString(),
     ...result,
   };
+}
+
+export async function probeTargetUntilHealthy(
+  target: Target,
+  username: string,
+  onAttempt?: (attempt: number, sample: HealthSample) => void | Promise<void>,
+): Promise<HealthSample> {
+  let last = await probeTarget(target, username);
+  await onAttempt?.(1, last);
+  for (let attempt = 2; attempt <= RETRY_ATTEMPTS && !last.ok; attempt += 1) {
+    await sleep(RETRY_DELAY_MS);
+    last = await probeTarget(target, username);
+    await onAttempt?.(attempt, last);
+  }
+  await appendHealth([last]);
+  return last;
 }
 
 export async function probeAll(force = false, username?: string): Promise<HealthSample[]> {
