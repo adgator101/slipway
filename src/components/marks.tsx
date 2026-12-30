@@ -32,7 +32,7 @@ export function StatusLamp({
         : tone === "warn"
           ? "bg-warn"
           : tone === "run"
-            ? "bg-brand"
+            ? "bg-info"
             : "bg-mute";
   return <span className={`lamp ${color} ${pulse ? "pulse" : ""}`} />;
 }

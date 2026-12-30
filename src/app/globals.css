@@ -195,19 +195,23 @@ input:focus-visible {
   --bg: #f7f8f6;
   --surface: #fff;
   --raised: #f1f4f2;
-  --line: #dfe5e1;
+  --line: #c5d0ca;
   --text: #182b26;
-  --mute: #5b6d67;
+  --mute: #485a54;
   --brand: #b74112;
   --action: #cc4914;
   --brand-dark: #ac390c;
-  --live: #16744a;
-  --warn: #92520b;
+  --live: #0d7a45;
+  --fail: #c01238;
+  --info: #1b5fb5;
+  --violet: #6d45b8;
+  --warn: #856000;
   --sidebar: #112e29;
   --sidebar-text: #f6fbf8;
   --sidebar-mute: #aec4bd;
   --sidebar-line: #2c4843;
   --sidebar-active: #23453d;
+  --sidebar-link: #d1e0db;
   --shadow: 0 1px 3px #1e372b08, 0 1px 1px #1e372b03;
   --sky: #fff5e5;
   --shoreline: #eddcc7;
@@ -219,21 +223,31 @@ input:focus-visible {
 }
 
 [data-theme="dark"] .console {
-  --bg: #101a18;
-  --surface: #172521;
-  --raised: #23342f;
-  --line: #30443e;
-  --text: #eff6f2;
-  --mute: #a6bab3;
-  --brand: #ff9967;
-  --action: #c44611;
-  --brand-dark: #ae3806;
-  --live: #79d8a3;
-  --warn: #f5c478;
-  --sidebar: #0c1c19;
+  --bg: #0f1115;
+  --surface: #181b21;
+  --raised: #242830;
+  --line: #3a404b;
+  --text: #f2f4f7;
+  --mute: #aab2bf;
+  --brand: #ff8f57;
+  --action: #c94a14;
+  --brand-dark: #b03e0d;
+  --live: #4fd18b;
+  --fail: #ff7f8a;
+  --info: #6fb1ff;
+  --violet: #bd9dff;
+  --warn: #f3c44f;
+  --sidebar: #0a0c0f;
+  --sidebar-text: #f2f4f7;
+  --sidebar-mute: #98a1af;
+  --sidebar-line: #262b34;
+  --sidebar-active: #22262e;
+  --sidebar-link: #ccd2db;
+  --log: #0a0c0f;
+  --log-text: #e6e9ee;
   --shadow: none;
-  --sky: #302920;
-  --shoreline: #524537;
+  --sky: #211e1d;
+  --shoreline: #453a34;
   color-scheme: dark;
 }
 
@@ -249,8 +263,20 @@ input:focus-visible {
 .console :is(aside, dialog, header) {
   --brand: var(--accent);
   --live: #77e2ab;
-  --fail: #ff907d;
+  --fail: #ff8a9b;
+  --info: #8cc0ff;
   --mute: #8da9a1;
+}
+
+[data-theme="dark"] .console :is(aside, dialog, header) {
+  --mute: #8b94a3;
+}
+
+/* The log stays dark in both themes, so its text colours do too. */
+.console .log-view {
+  --mute: #9fb3ac;
+  --fail: #ff8a9b;
+  --info: #8cc0ff;
 }
 
 .sidebar-label {
@@ -270,7 +296,7 @@ input:focus-visible {
   border-radius: 0.5rem;
   font-size: 0.975rem;
   font-weight: 500;
-  color: #d1e0db;
+  color: var(--sidebar-link);
   transition: background-color 160ms;
 }
 
@@ -375,6 +401,82 @@ input:focus-visible {
 .console .text-link:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+/* How it works diagram */
+.scene text {
+  fill: var(--text);
+}
+
+.scene .scene-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.scene .scene-detail {
+  font-size: 12.5px;
+  fill: var(--mute);
+}
+
+.scene-server {
+  fill: var(--raised);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+
+.scene-server.is-active {
+  stroke: color-mix(in srgb, var(--mute) 60%, var(--line));
+}
+
+.scene-node rect {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1.5;
+  transition: stroke 200ms;
+}
+
+.scene-node.is-active rect {
+  stroke: var(--brand);
+  stroke-width: 2.5;
+}
+
+.scene-link {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 2;
+}
+
+.scene-link.is-active {
+  stroke: var(--brand);
+  stroke-width: 2.5;
+}
+
+.scene-tunnel {
+  fill: none;
+  stroke: var(--live);
+  stroke-width: 16;
+  opacity: 0.35;
+}
+
+.scene-packet {
+  fill: var(--brand);
+  stroke: var(--surface);
+  stroke-width: 2;
+  offset-distance: 50%;
+  animation: packet-travel 1.8s ease-in-out infinite;
+}
+
+.scene-packet.is-both {
+  animation-direction: alternate;
+}
+
+@keyframes packet-travel {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

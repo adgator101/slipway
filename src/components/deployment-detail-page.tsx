@@ -90,7 +90,7 @@ export function DeploymentDetailPage({ id }: { id: string }) {
 
       <section className="panel overflow-hidden">
         <div className="border-b border-line px-5 py-3 text-sm font-medium text-mute">Log</div>
-        <pre className="scrollbar-thin max-h-[480px] overflow-auto bg-[var(--log)] p-5 font-mono text-[12px] leading-6 text-[var(--log-text)]">
+        <pre className="log-view scrollbar-thin max-h-[480px] overflow-auto bg-[var(--log)] p-5 font-mono text-[12px] leading-6 text-[var(--log-text)]">
           {deployment.logs.length === 0
             ? "Waiting for the first line…"
             : deployment.logs.map((line) => (

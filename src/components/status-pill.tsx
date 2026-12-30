@@ -9,7 +9,7 @@ export function StatusPill({ status }: { status: DeployStatus | string }) {
       : status === "failed"
         ? ([CircleX, "bg-fail/10 text-fail"] as const)
         : active
-          ? ([LoaderCircle, "bg-brand/10 text-brand"] as const)
+          ? ([LoaderCircle, "bg-info/10 text-info"] as const)
           : ([CircleDashed, "bg-raised text-mute"] as const);
   return (
     <span

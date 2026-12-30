@@ -1,6 +1,7 @@
 "use client";
 
-import { GraduationCap, Hammer, Rocket } from "lucide-react";
+import { CircleHelp, GraduationCap, Hammer, Rocket } from "lucide-react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useConsole } from "@/components/console-context";
@@ -206,7 +207,13 @@ function LaunchForm({ initialTarget, initialBranch }: { initialTarget: Target; i
         </section>
 
         <section className="panel p-5">
-          <h2 className="font-display text-2xl">Deployment plan</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-display text-2xl">Deployment plan</h2>
+            <Link href="/how-it-works" className="btn btn-secondary">
+              <CircleHelp size={16} />
+              How it works?
+            </Link>
+          </div>
           <div className="mt-4">
             <Pipeline stages={previewStages} />
           </div>

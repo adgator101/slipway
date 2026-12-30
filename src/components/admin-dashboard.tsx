@@ -47,6 +47,7 @@ const RANGES: { id: AdminRangeKey; label: string }[] = [
 const PAGE_LABELS: Record<string, string> = {
   "/": "Overview",
   "/launch": "Deploy",
+  "/how-it-works": "How it works",
   "/deployments": "Deployments",
   "/environments": "Environments",
   "/metrics": "Metrics",
@@ -403,7 +404,7 @@ export function AdminDashboard() {
                     value={String(view.breakdown.ssh)}
                     hint={`${view.breakdown.sshOk} ok · ${view.breakdown.sshFailed} failed`}
                     spark={data.daily.slice(-7).map((day) => day.ssh)}
-                    color="var(--warn)"
+                    color="var(--violet)"
                   />
                 </section>
               ) : null}
@@ -436,12 +437,12 @@ export function AdminDashboard() {
                               ? [
                                   { key: "visits", label: "Page views", color: "var(--info)", values: view.hourly.map((item) => item.visits) },
                                   { key: "deploys", label: "Deploys", color: "var(--brand)", values: view.hourly.map((item) => item.deploys) },
-                                  { key: "ssh", label: "SSH", color: "var(--warn)", values: view.hourly.map((item) => item.ssh) },
+                                  { key: "ssh", label: "SSH", color: "var(--violet)", values: view.hourly.map((item) => item.ssh) },
                                 ]
                               : [
                                   { key: "visits", label: "Page views", color: "var(--info)", values: view.days.map((day) => day.visits) },
                                   { key: "deploys", label: "Deploys", color: "var(--brand)", values: view.days.map((day) => day.deploys) },
-                                  { key: "ssh", label: "SSH", color: "var(--warn)", values: view.days.map((day) => day.ssh) },
+                                  { key: "ssh", label: "SSH", color: "var(--violet)", values: view.days.map((day) => day.ssh) },
                                 ]
                           }
                         />
@@ -718,14 +719,14 @@ export function AdminDashboard() {
                         <InteractiveLines
                           labels={view.hourly.map((item) => String(item.hour).padStart(2, "0"))}
                           series={[
-                            { key: "ssh", label: "SSH", color: "var(--warn)", values: view.hourly.map((item) => item.ssh) },
+                            { key: "ssh", label: "SSH", color: "var(--violet)", values: view.hourly.map((item) => item.ssh) },
                           ]}
                         />
                       ) : (
                         <InteractiveLines
                           labels={view.days.map((day) => day.date.slice(5))}
                           series={[
-                            { key: "ssh", label: "Handshakes", color: "var(--warn)", values: view.days.map((day) => day.ssh) },
+                            { key: "ssh", label: "Handshakes", color: "var(--violet)", values: view.days.map((day) => day.ssh) },
                             { key: "ok", label: "Succeeded", color: "var(--live)", values: view.days.map((day) => day.sshOk) },
                           ]}
                         />
