@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { recordDeployFinish, recordDeployStart, recordSsh } from "./analytics";
 import { appDir, appUrl, dbName, isConfigured } from "./defaults";
 import { probeTargetUntilHealthy } from "./health";
 import { buildRemoteDeployScript } from "./remote-script";
@@ -186,6 +187,7 @@ async function runSimulated(deployment: Deployment): Promise<void> {
   appendLog(deployment, "system", "=== Simulated deployment complete ===", secrets);
   finish(deployment, "success");
   await persist(deployment);
+  await recordDeployFinish(deployment);
 }
 
 async function runReal(deployment: Deployment, input: StartDeployInput): Promise<void> {
@@ -216,7 +218,23 @@ async function runReal(deployment: Deployment, input: StartDeployInput): Promise
     appendLog(deployment, "system", `Connecting to ${settings.username}@${settings.serverHost}:${settings.serverPort}`, secrets);
     await persist(deployment);
 
-    session = await connectSsh(settings, input.sshPassword ?? "");
+    try {
+      session = await connectSsh(settings, input.sshPassword ?? "");
+      await recordSsh({
+        username: settings.username,
+        ok: true,
+        source: "deploy",
+        target: deployment.target,
+      });
+    } catch (error) {
+      await recordSsh({
+        username: settings.username,
+        ok: false,
+        source: "deploy",
+        target: deployment.target,
+      });
+      throw error;
+    }
     setStage(deployment, "connect", "success");
     appendLog(deployment, "system", "SSH session established", secrets);
     await persist(deployment);
@@ -286,11 +304,13 @@ async function runReal(deployment: Deployment, input: StartDeployInput): Promise
       appendLog(deployment, "stderr", message, secrets);
     }
     await persist(deployment);
+    await recordDeployFinish(deployment);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Deployment failed";
     appendLog(deployment, "stderr", message, secrets);
     finish(deployment, "failed", message);
     await persist(deployment);
+    await recordDeployFinish(deployment);
   } finally {
     session?.close();
     runningTargets.delete(deployment.target);
@@ -332,6 +352,7 @@ export async function startDeployment(input: StartDeployInput): Promise<Deployme
 
   runningTargets.add(input.target);
   await persist(deployment);
+  await recordDeployStart(deployment, settings.username);
 
   void (async () => {
     try {
@@ -345,6 +366,7 @@ export async function startDeployment(input: StartDeployInput): Promise<Deployme
       const message = error instanceof Error ? error.message : "Deployment failed";
       finish(deployment, "failed", message);
       await persist(deployment);
+      await recordDeployFinish(deployment);
       runningTargets.delete(input.target);
     }
   })();

@@ -1,3 +1,4 @@
+import { recordSsh } from "@/lib/analytics";
 import { buildInspectScript } from "@/lib/remote-script";
 import { connectSsh, execScript } from "@/lib/ssh";
 import { getSettings } from "@/lib/store";
@@ -35,7 +36,14 @@ export async function POST(request: Request) {
     if (!settings.username) {
       return Response.json({ ok: false, error: "Username is required.", latencyMs: 0 }, { status: 400 });
     }
-    const session = await connectSsh(settings, body.sshPassword);
+    let session: Awaited<ReturnType<typeof connectSsh>>;
+    try {
+      session = await connectSsh(settings, body.sshPassword);
+      await recordSsh({ username: settings.username, ok: true, source: "test" });
+    } catch (error) {
+      await recordSsh({ username: settings.username, ok: false, source: "test" });
+      throw error;
+    }
     try {
       const result = await execScript(session.client, buildInspectScript());
       if (result.code !== 0) {

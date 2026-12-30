@@ -1,16 +1,30 @@
 import { DEFAULT_SETTINGS } from "./defaults";
 import { getSupabase } from "./supabase";
-import type { Deployment, HealthSample, Settings, StoreData } from "./types";
+import type {
+  AdminCredential,
+  AdminState,
+  AnalyticsEvent,
+  Deployment,
+  HealthSample,
+  Settings,
+  StoreData,
+} from "./types";
 
 const STORE_ID = "default";
 
 let writeChain: Promise<void> = Promise.resolve();
+
+function emptyAdmin(): AdminState {
+  return { credentials: [] };
+}
 
 function emptyStore(): StoreData {
   return {
     settings: { ...DEFAULT_SETTINGS },
     deployments: [],
     health: [],
+    events: [],
+    admin: emptyAdmin(),
   };
 }
 
@@ -27,6 +41,10 @@ function asStore(payload: unknown): StoreData {
       (item) => !item.demo,
     ),
     health: parsed.health ?? [],
+    events: Array.isArray(parsed.events) ? parsed.events : [],
+    admin: {
+      credentials: Array.isArray(parsed.admin?.credentials) ? parsed.admin.credentials : [],
+    },
   };
 }
 
@@ -134,6 +152,48 @@ export async function appendHealth(samples: HealthSample[]): Promise<void> {
     const store = await readStore();
     store.health = [...samples, ...store.health].slice(0, 240);
     await persist(store);
+  });
+}
+
+export async function listEvents(): Promise<AnalyticsEvent[]> {
+  const store = await readStore();
+  return store.events;
+}
+
+export async function appendEvent(event: AnalyticsEvent): Promise<void> {
+  await enqueue(async () => {
+    const store = await readStore();
+    store.events = [event, ...store.events].slice(0, 8000);
+    await persist(store);
+  });
+}
+
+export async function getAdmin(): Promise<AdminState> {
+  const store = await readStore();
+  return store.admin;
+}
+
+export async function saveAdminCredential(credential: AdminCredential): Promise<void> {
+  await enqueue(async () => {
+    const store = await readStore();
+    const index = store.admin.credentials.findIndex((item) => item.id === credential.id);
+    if (index === -1) {
+      store.admin.credentials.push(credential);
+    } else {
+      store.admin.credentials[index] = credential;
+    }
+    await persist(store);
+  });
+}
+
+export async function updateAdminCounter(id: string, counter: number): Promise<void> {
+  await enqueue(async () => {
+    const store = await readStore();
+    const credential = store.admin.credentials.find((item) => item.id === id);
+    if (credential) {
+      credential.counter = counter;
+      await persist(store);
+    }
   });
 }
 

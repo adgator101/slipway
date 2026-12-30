@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { IBM_Plex_Mono, Source_Sans_3 } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
-import { AppShell } from "@/components/app-shell";
+import { AppFrame } from "@/components/app-frame";
 import "./globals.css";
 
 const sourceSans = Source_Sans_3({
@@ -42,7 +43,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-full bg-bg text-text">
-        <AppShell>{children}</AppShell>
+        <Suspense fallback={<div className="min-h-screen bg-bg" />}>
+          <AppFrame>{children}</AppFrame>
+        </Suspense>
         <Analytics />
       </body>
     </html>

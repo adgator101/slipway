@@ -77,10 +77,67 @@ export type HealthSample = {
   error?: string;
 };
 
+export type AnalyticsKind = "visit" | "deploy_start" | "deploy_finish" | "ssh";
+
+export type AnalyticsEvent = {
+  id: string;
+  kind: AnalyticsKind;
+  at: string;
+  visitorId?: string;
+  path?: string;
+  username?: string;
+  target?: Target;
+  ok?: boolean;
+  status?: DeployStatus;
+  source?: "deploy" | "test";
+  simulate?: boolean;
+};
+
+export type AdminCredential = {
+  id: string;
+  publicKey: string;
+  counter: number;
+  transports?: string[];
+  createdAt: string;
+};
+
+export type AdminState = {
+  credentials: AdminCredential[];
+};
+
 export type StoreData = {
   settings: Settings;
   deployments: Deployment[];
   health: HealthSample[];
+  events: AnalyticsEvent[];
+  admin: AdminState;
+};
+
+export type AdminAnalytics = {
+  generatedAt: string;
+  timezone: string;
+  visitorsToday: number;
+  visitors7Days: number;
+  pageViewsToday: number;
+  pageViews7Days: number;
+  deploysToday: number;
+  deploys7Days: number;
+  deploySuccessToday: number;
+  deployFailedToday: number;
+  deployersToday: number;
+  sshToday: number;
+  sshOkToday: number;
+  sshFailedToday: number;
+  sshTestsToday: number;
+  peakHourToday: number | null;
+  peakHourTodayCount: number;
+  peakHourAllTime: number | null;
+  peakHourAllTimeCount: number;
+  hourlyToday: { hour: number; visits: number; deploys: number; ssh: number }[];
+  daily: { date: string; visitors: number; visits: number; deploys: number; ssh: number }[];
+  recent: AnalyticsEvent[];
+  activeDeployments: number;
+  uniqueDeployers: number;
 };
 
 export type EnvironmentSnapshot = {
